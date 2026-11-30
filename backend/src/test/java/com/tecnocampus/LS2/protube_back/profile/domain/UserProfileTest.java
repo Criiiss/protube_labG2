@@ -26,6 +26,17 @@ public class UserProfileTest {
         assertEquals(CREATED_AT, profile.getCreatedAt());
     }
     @Test
+    void restoresStoredImportedChannelsWithoutValidatingThemAgain() {
+        String longName = "Un canal de YouTube con un nombre bastante más largo de cincuenta caracteres";
+        UserProfile profile = UserProfile.restore(2L, "twenty one pilots", longName, null, null, null, null, CREATED_AT);
+        assertEquals("twenty one pilots", profile.getUsername());
+        assertEquals(longName, profile.getDisplayName());
+        assertThrows(InvalidUsernameException.class,
+                () -> new UserProfile(2L, "twenty one pilots", "Twenty", null, null, null, null, CREATED_AT));
+        assertThrows(InvalidUsernameException.class, () -> profile.changeUserName("twenty one pilots"));
+    }
+
+    @Test
     void normalizesUsername() {
         UserProfile profile = new UserProfile((long) 1D," Maria_23 ","Maria",null, null, null, null,CREATED_AT);
         assertEquals("maria_23", profile.getUsername());

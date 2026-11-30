@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getPublicProfile } from './profileApi';
 import ProfileHeader from './ProfileHeader';
+import ProfileStats from './ProfileStats';
 import { ChannelVideoGrid } from '../videos/ChannelVideoGrid';
 import { useChannelVideos } from '../videos/useChannelVideos';
 import type { PublicProfile } from './types';
@@ -61,9 +62,17 @@ export function PublicProfilePage({ username }: PublicProfilePageProps) {
     );
   }
 
+  return <PublicProfileContent profile={profile} />;
+}
+
+function PublicProfileContent({ profile }: { profile: PublicProfile }) {
+  const channelVideos = useChannelVideos(profile.userId, 'published', false);
+
   return (
     <section className="profile-page">
       <ProfileHeader profile={profile} isOwner={false} />
+
+      <ProfileStats stats={{ subscriptionsCount: 0, videosCount: channelVideos.videos.length }} />
 
       <section className="profile-tabs" aria-label="Secciones del perfil">
         <button type="button" className="profile-tab profile-tab--active" aria-selected="true">
@@ -83,15 +92,13 @@ export function PublicProfilePage({ username }: PublicProfilePageProps) {
           </button>
         </div>
 
-        <PublicProfileVideos userId={profile.userId} />
+        <PublicProfileVideos {...channelVideos} />
       </section>
     </section>
   );
 }
 
-function PublicProfileVideos({ userId }: { userId: number }) {
-  const { videos, loading, error } = useChannelVideos(userId, 'published', false);
-
+function PublicProfileVideos({ videos, loading, error }: ReturnType<typeof useChannelVideos>) {
   if (loading) {
     return (
       <p className="profile-state" role="status">

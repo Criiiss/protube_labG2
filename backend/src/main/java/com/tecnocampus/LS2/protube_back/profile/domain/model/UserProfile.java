@@ -29,22 +29,30 @@ public class UserProfile {
     private final ProfileValidator profileValidator;
 
 
-
     public UserProfile(Long userId, String username, String displayName, String avatarUrl, String biography, String bannerUrl,ProfilePrivacySettings privacySettings, OffsetDateTime createdAt) {
+        this(userId, username, displayName, avatarUrl, biography, bannerUrl, privacySettings, createdAt, true);
+    }
+
+    public static UserProfile restore(Long userId, String username, String displayName, String avatarUrl, String biography, String bannerUrl, ProfilePrivacySettings privacySettings, OffsetDateTime createdAt) {
+        return new UserProfile(userId, username, displayName, avatarUrl, biography, bannerUrl, privacySettings, createdAt, false);
+    }
+
+    private UserProfile(Long userId, String username, String displayName, String avatarUrl, String biography, String bannerUrl, ProfilePrivacySettings privacySettings, OffsetDateTime createdAt, boolean validate) {
         if (createdAt == null) throw new IllegalArgumentException("Creation date cannot be null");
         if (userId == null)throw new IllegalArgumentException("User id cannot be null");
 
         this.profileValidator = new ProfileValidator();
         this.userId = userId;
-        this.username = profileValidator.normalizeUsername(username);
-        this.displayName = profileValidator.validateDisplayName(displayName);
-        this.biography = profileValidator.validateBiography(biography);
+        this.username = validate ? profileValidator.normalizeUsername(username) : username;
+        this.displayName = validate ? profileValidator.validateDisplayName(displayName) : displayName;
+        this.biography = validate ? profileValidator.validateBiography(biography) : biography;
         this.avatarUrl = avatarUrl;
         this.bannerUrl = bannerUrl;
         privacySettings = privacySettings == null ? ProfilePrivacySettings.defaultSettings() : privacySettings;
         this.privacySettings = privacySettings;
         this.createdAt = createdAt;
     }
+
     public void updateProfile(String displayName,String biography,String avatarUrl,String bannerUrl) {
         this.displayName = profileValidator.validateDisplayName(displayName);
         this.biography = profileValidator.validateBiography(biography);

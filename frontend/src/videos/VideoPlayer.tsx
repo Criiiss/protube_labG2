@@ -73,7 +73,7 @@ export function VideoPlayer({ video, user }: VideoPlayerProps) {
       <div className="video-player-info">
         <h1 id="video-player-title">{video.title}</h1>
 
-        <div className="video-player-channel">
+        <a className="video-player-channel" href={`#/profile-public?username=${encodeURIComponent(video.channel)}`}>
           {avatarUrl ? (
             <img
               className="video-player-avatar"
@@ -93,7 +93,7 @@ export function VideoPlayer({ video, user }: VideoPlayerProps) {
             <strong>{channelName}</strong>
             <span>@{video.channel}</span>
           </div>
-        </div>
+        </a>
 
         <div className="video-player-meta">
           <span>{video.views}</span>

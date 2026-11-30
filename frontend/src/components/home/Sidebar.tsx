@@ -74,7 +74,7 @@ export function Sidebar({
         <div className="subscription-list expanded-only">
           <h2>Suscripciones</h2>
           {subscriptions.map((name, index) => (
-            <a className="channel-link" key={name} href={`#/channel?name=${encodeURIComponent(name)}`}>
+            <a className="channel-link" key={name} href={`#/profile-public?username=${encodeURIComponent(name)}`}>
               <span className={`channel-avatar tone-${index % 3}`}>{name[0]}</span>
               {name}
             </a>

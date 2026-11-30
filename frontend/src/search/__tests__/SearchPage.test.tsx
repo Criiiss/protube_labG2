@@ -50,8 +50,10 @@ describe('SearchPage', () => {
     expect(await screen.findByText('Vídeo 1')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Resultados para «jazz»/ })).toBeInTheDocument();
     expect(fetchMock.mock.calls[0][0]).toBe('other/search?q=jazz&page=0&size=12');
-    fireEvent.click(screen.getByRole('button', { name: /Blue Sessions/ }));
-    expect(window.location.hash).toBe('#/search?type=video&channel=Blue+Sessions');
+    expect(screen.getByRole('link', { name: /Blue Sessions/ })).toHaveAttribute(
+      'href',
+      '#/profile-public?username=Blue%20Sessions'
+    );
   });
 
   it('loads more results and appends them', async () => {
