@@ -22,7 +22,7 @@ public class ProfilePersistenceMapper {
                 entity.getLikedVideosVisibility()
         );
 
-        return new UserProfile(
+        return UserProfile.restore(
                 entity.getUserId(),
                 entity.getUser().getUsername(),
                 entity.getDisplayName(),

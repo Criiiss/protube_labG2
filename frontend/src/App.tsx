@@ -67,6 +67,12 @@ function App() {
   const isWatchPage = route === '/watch' && Boolean(selectedVideoId);
   const isStudioWatchPage = route === '/watch' && /^[a-f0-9-]{36}$/.test(studioVideoId || '');
 
+  const isOwnPublicProfile = isPublicProfilePage && publicProfileUsername === session.user?.username;
+
+  useEffect(() => {
+    if (isOwnPublicProfile) window.location.replace('#/profile');
+  }, [isOwnPublicProfile]);
+
   useEffect(() => {
     if (route === '/studio' && !session.loading && !session.user) window.location.hash = '/login?next=studio';
   }, [route, session.loading, session.user]);

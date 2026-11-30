@@ -11,6 +11,7 @@ import com.tecnocampus.LS2.protube_back.profile.domain.model.ProfilePrivacySetti
 import com.tecnocampus.LS2.protube_back.profile.domain.model.UserProfile;
 import com.tecnocampus.LS2.protube_back.profile.domain.service.ProfileValidator;
 import org.springframework.stereotype.Service;
+import java.util.Locale;
 
 @Service
 public class ProfileApplicationService implements GetMyProfileUseCase, GetPublicProfileUseCase, UpdateProfileUseCase, ChangeUserNameUseCase, UpdatePrivacySettingsUseCase, RemoveAvatarUseCase, RemoveBannerUseCase {
@@ -41,8 +42,11 @@ public class ProfileApplicationService implements GetMyProfileUseCase, GetPublic
 
     @Override
     public UserProfile getPublicProfile(String username) {
-        String normalizeUsername = profileValidator.normalizeUsername(username);
-        return profileRepository.findByUsername(normalizeUsername).orElseThrow(() -> new ProfileNotFoundException(normalizeUsername));
+        String wanted = username == null ? "" : username.trim();
+        if (wanted.isEmpty()) throw new ProfileNotFoundException(wanted);
+        return profileRepository.findByUsername(wanted)
+                .or(() -> profileRepository.findByUsername(wanted.toLowerCase(Locale.ROOT)))
+                .orElseThrow(() -> new ProfileNotFoundException(wanted));
     }
 
     @Override

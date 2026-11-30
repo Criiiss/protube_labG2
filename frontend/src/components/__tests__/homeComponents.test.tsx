@@ -33,7 +33,10 @@ describe('home components', () => {
     render(<Sidebar expanded={false} onToggle={onToggle} subscriptions={['Mi canal']} route="/library" />);
     fireEvent.click(screen.getByRole('button', { name: 'Expandir menú' }));
     expect(onToggle).toHaveBeenCalled();
-    expect(screen.getByRole('link', { name: /Mi canal/ })).toHaveAttribute('href', '#/channel?name=Mi%20canal');
+    expect(screen.getByRole('link', { name: /Mi canal/ })).toHaveAttribute(
+      'href',
+      '#/profile-public?username=Mi%20canal'
+    );
     expect(screen.getByRole('link', { name: 'Biblioteca' })).toHaveAttribute('href', '#/library');
   });
 

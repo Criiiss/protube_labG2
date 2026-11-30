@@ -157,11 +157,7 @@ export function SearchPage({
               <h2 className="search-section-title">Canales</h2>
               <ul className="channel-results">
                 {result.channels.map((channel) => (
-                  <ChannelCard
-                    key={channel.name}
-                    channel={channel}
-                    onOpen={() => go({ ...filters, q: '', type: 'video', channel: channel.name })}
-                  />
+                  <ChannelCard key={channel.name} channel={channel} />
                 ))}
               </ul>
             </section>
@@ -207,10 +203,10 @@ export function SearchPage({
   );
 }
 
-function ChannelCard({ channel, onOpen }: { channel: ChannelHit; onOpen: () => void }) {
+function ChannelCard({ channel }: { channel: ChannelHit }) {
   return (
     <li>
-      <button className="channel-result" onClick={onOpen}>
+      <a className="channel-result" href={`#/profile-public?username=${encodeURIComponent(channel.name)}`}>
         <span className="channel-avatar" aria-hidden="true">
           {channel.name[0]}
         </span>
@@ -221,7 +217,7 @@ function ChannelCard({ channel, onOpen }: { channel: ChannelHit; onOpen: () => v
             {channel.viewCount.toLocaleString('es-ES')} visualizaciones
           </small>
         </span>
-      </button>
+      </a>
     </li>
   );
 }

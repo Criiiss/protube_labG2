@@ -58,13 +58,6 @@ public class ProfileApplicationServiceTest {
     }
 
     @Test
-    public void getsPublicProfile() {
-        when(profileValidator.normalizeUsername("Maria_23")).thenReturn("maria_23");
-        when(profileRepository.findByUsername("maria_23")).thenReturn(Optional.of(profile));
-        assertEquals(profile, service.getPublicProfile("Maria_23"));
-    }
-
-    @Test
     public void updateProfileAndSavesIt(){
         UpdateProfileCommand command = new UpdateProfileCommand("New name","New biography","/new-avatar.png", "/new-banner.png");
         when(profileRepository.findById((long)1D)).thenReturn(Optional.of(profile));
@@ -126,7 +119,6 @@ public class ProfileApplicationServiceTest {
 
     @Test
     public void throwsWhenPublicProfileDoesNotExist() {
-        when(profileValidator.normalizeUsername("unknown_user")).thenReturn("unknown_user");
         when(profileRepository.findByUsername("unknown_user")).thenReturn(Optional.empty());
         ProfileNotFoundException exception = assertThrows(ProfileNotFoundException.class,() -> service.getPublicProfile("unknown_user"));
         assertEquals("Profile for user unknown_user not found",exception.getMessage());
@@ -138,6 +130,25 @@ public class ProfileApplicationServiceTest {
         when(profileRepository.findById((long) 1D)).thenReturn(Optional.empty());
         ProfileNotFoundException exception = assertThrows(ProfileNotFoundException.class,() -> service.updateProfile((long) 1D, command));
         assertEquals("Profile for user with id 1 not found",exception.getMessage());
+    }
+
+    @Test
+    public void getsPublicProfile() {
+        when(profileRepository.findByUsername("Maria_23")).thenReturn(Optional.empty());
+        when(profileRepository.findByUsername("maria_23")).thenReturn(Optional.of(profile));
+        assertEquals(profile, service.getPublicProfile(" Maria_23 "));
+    }
+
+    @Test
+    public void getsImportedChannelsWhoseNameIsNotAValidUsername() {
+        when(profileRepository.findByUsername("twenty one pilots")).thenReturn(Optional.of(profile));
+        assertEquals(profile, service.getPublicProfile("twenty one pilots"));
+    }
+
+    @Test
+    public void throwsWhenPublicProfileNameIsBlank() {
+        assertThrows(ProfileNotFoundException.class, () -> service.getPublicProfile("  "));
+        assertThrows(ProfileNotFoundException.class, () -> service.getPublicProfile(null));
     }
 
 }
