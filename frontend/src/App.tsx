@@ -31,6 +31,8 @@ import { StudioPage } from './studio/StudioPage';
 import { WatchPage } from './studio/WatchPage';
 import { useStudioNotifications } from './studio/useStudioNotifications';
 import { SettingsPage } from './settings/SettingsPage';
+import { useSubscriptions } from './subscriptions/useSubscriptions';
+import { changeSubscription } from './subscriptions/api';
 import { ThemeToggle } from './theme/ThemeToggle';
 
 /** Every catalogue video (imported or published from Studio) plays in VideoPlayer; /watch?id= is Studio's preview. */
@@ -55,6 +57,7 @@ function App() {
     avatarUrl: null,
   };
   const { library, toggle, visit } = useLibrary(session.user?.id);
+  const subscriptions = useSubscriptions(session.user?.id);
 
   const route = location.slice(1).split('?')[0] || '/';
   const params = new URLSearchParams(location.split('?')[1]);
@@ -130,7 +133,7 @@ function App() {
   }
 
   if (route === '/subscriptions') {
-    filtered = filtered.filter((video) => library.subscriptions.includes(video.channel));
+    filtered = filtered.filter((video) => subscriptions.includes(video.channel));
   }
 
   if (route === '/channel') {
@@ -185,7 +188,16 @@ function App() {
       return;
     }
 
-    toggle(type, type === 'subscriptions' ? video.channel : video.id);
+    if (type === 'subscriptions') {
+      try {
+        await changeSubscription(video.channel, !subscriptions.includes(video.channel));
+        setNotice('Suscripción actualizada.');
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : 'No se pudo actualizar la suscripción.');
+      }
+      return;
+    }
+    toggle(type, video.id);
     setNotice('Preferencia actualizada en este navegador.');
   }
 
@@ -197,9 +209,12 @@ function App() {
           video={video}
           onSelect={selectVideo}
           onAction={(type, item) => void action(type, item)}
-          selectedActions={Object.entries(library)
-            .filter(([key, ids]) => ids.includes(key === 'subscriptions' ? video.channel : video.id))
-            .map(([key]) => key)}
+          selectedActions={[
+            ...Object.entries(library)
+              .filter(([key, ids]) => key !== 'subscriptions' && ids.includes(video.id))
+              .map(([key]) => key),
+            ...(subscriptions.includes(video.channel) ? ['subscriptions'] : []),
+          ]}
         />
       ))}
     </div>
@@ -469,7 +484,7 @@ function App() {
       <Sidebar
         expanded={expanded}
         onToggle={() => setExpanded(!expanded)}
-        subscriptions={session.user ? library.subscriptions : []}
+        subscriptions={session.user ? subscriptions : []}
         route={route}
       />
 

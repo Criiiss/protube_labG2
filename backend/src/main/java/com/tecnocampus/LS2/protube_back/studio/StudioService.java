@@ -103,6 +103,25 @@ public class StudioService {
     }
 
     @Transactional
+    void delete(Long owner, String id) {
+        var video = owned(owner, id, true);
+        if (video.status == StudioVideo.Status.PROCESSING)
+            throw error(409, "Espera a que termine el procesamiento para eliminar este vídeo.");
+        publisher.remove(video.videoId, owner);
+        videos.delete(video);
+        Runnable cleanup = () -> {
+            try { storage.remove(id); }
+            catch (IOException ex) { org.slf4j.LoggerFactory.getLogger(StudioService.class).warn("Vídeo eliminado; quedan archivos por limpiar: {}", id, ex); }
+        };
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override public void afterCommit() { cleanup.run(); }
+                    });
+        } else cleanup.run();
+    }
+
+    @Transactional
     Item edit(Long owner, String id, VideoMetadata input) {
         var video = owned(owner, id, true);
         if (video.status == StudioVideo.Status.CANCELLED) throw error(404, "No se encontró el vídeo.");

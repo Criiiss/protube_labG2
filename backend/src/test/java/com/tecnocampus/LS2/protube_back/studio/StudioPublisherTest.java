@@ -35,6 +35,20 @@ class StudioPublisherTest {
         verify(jdbc,never()).queryForObject(anyString(),eq(Long.class),any(Object[].class));
         verify(jdbc,times(1)).execute(org.mockito.ArgumentMatchers.<ConnectionCallback<Boolean>>any());
     }
+    @Test void deletionIsScopedToTheOwnerAndRefreshesTheSearchAfterCommit() throws Exception {
+        publisher.remove(null, 1L); verifyNoInteractions(jdbc);
+        tables("users"); publisher.remove(42L, 1L);
+        verify(jdbc, never()).update(startsWith("DELETE FROM videos"), any(Object[].class));
+        reset(jdbc);
+        var events = mock(org.springframework.context.ApplicationEventPublisher.class);
+        publisher = new StudioPublisher(jdbc, events);
+        tables("videos"); publisher.remove(42L, 1L);
+        verify(jdbc).update("DELETE FROM videos WHERE id = ? AND owner_id = ?", 42L, 1L);
+        verify(events).publishEvent(new StudioPublisher.VideoDeleted(42L));
+        var indexer = mock(com.tecnocampus.LS2.protube_back.search.SearchIndexer.class);
+        new StudioSearchCleanup(indexer).deleted(new StudioPublisher.VideoDeleted(42L));
+        verify(indexer).reindex();
+    }
 
     @Test void publishesNewReadyRowsAndNormalizesTagsAndCategoryAssociations() throws Exception {
         tables("users","VIDEOS"); var video=video(metadata()); video.status=StudioVideo.Status.READY;

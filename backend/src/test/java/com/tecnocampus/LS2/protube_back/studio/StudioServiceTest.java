@@ -38,6 +38,40 @@ class StudioServiceTest {
     StudioService.Start start(String filename, long bytes, String hash, VideoMetadata metadata) {
         return new StudioService.Start(filename,bytes,hash,metadata);
     }
+    @Test void onlyOwnerCanDeleteAndProcessingJobsCannotBeRemoved() throws Exception {
+        var v = record(metadata()); v.status = StudioVideo.Status.READY; v.videoId = 42L;
+        storage.append(v.id, 0, new byte[]{1, 2});
+        assertEquals(403, assertThrows(AuthFailure.class, () -> studio.delete(2L, v.id)).status);
+        v.status = StudioVideo.Status.PROCESSING;
+        assertEquals(409, assertThrows(AuthFailure.class, () -> studio.delete(1L, v.id)).status);
+        verify(videos, never()).delete(any(StudioVideo.class));
+        v.status = StudioVideo.Status.READY;
+        studio.delete(1L, v.id);
+        verify(publisher).remove(42L, 1L); verify(videos).delete(v);
+        assertFalse(Files.exists(storage.directory(v.id)));
+    }
+    @Test void doesNotRemoveFilesBeforeDatabaseCommitOrAfterFailure() throws Exception {
+        var v = record(metadata()); storage.append(v.id, 0, new byte[]{1});
+        org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
+        try {
+            studio.delete(1L, v.id);
+            assertTrue(Files.exists(storage.source(v.id)));
+            org.springframework.transaction.support.TransactionSynchronizationManager.getSynchronizations().forEach(sync -> sync.afterCommit());
+            assertFalse(Files.exists(storage.source(v.id)));
+        } finally { org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization(); }
+        storage.append(v.id, 0, new byte[]{1});
+        doThrow(new IllegalStateException("Database unavailable")).when(publisher).remove(null, 1L);
+        assertThrows(IllegalStateException.class, () -> studio.delete(1L, v.id));
+        assertTrue(Files.exists(storage.source(v.id)));
+    }
+    @Test void failedFileCleanupDoesNotRestoreADeletedVideo() throws Exception {
+        var v = record(metadata());
+        var brokenStorage = mock(StudioStorage.class);
+        doThrow(new java.io.IOException("disk unavailable")).when(brokenStorage).remove(v.id);
+        var service = new StudioService(videos, brokenStorage, accounts, users, JSON, publisher, 100, 30);
+        assertDoesNotThrow(() -> service.delete(1L, v.id));
+        verify(videos).delete(v);
+    }
     @Test void validatesUploadContractAndResumesExistingFiles() throws Exception {
         var metadata = metadata();
         for (String filename : Arrays.asList(null, "x".repeat(256), "bad.avi", "../clip.mp4", "folder\\clip.mov")) {

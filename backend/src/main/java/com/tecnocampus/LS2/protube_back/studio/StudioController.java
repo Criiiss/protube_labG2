@@ -34,6 +34,9 @@ public class StudioController {
     @DeleteMapping("/videos/{id}") ResponseEntity<Void> cancel(HttpServletRequest request, @PathVariable String id) throws IOException {
         studio.cancel(owner(request), id); return ResponseEntity.noContent().build();
     }
+    @DeleteMapping("/videos/{id}/permanent") ResponseEntity<Void> delete(HttpServletRequest request, @PathVariable String id) {
+        studio.delete(owner(request), id); return ResponseEntity.noContent().build();
+    }
     @PutMapping(value = "/videos/{id}/thumbnail", consumes = "application/octet-stream")
     StudioService.Item thumbnail(HttpServletRequest request, @PathVariable String id) throws IOException {
         Long owner = owner(request);

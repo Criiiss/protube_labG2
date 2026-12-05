@@ -15,6 +15,7 @@ jest.mock('../api', () => ({
   studioEdit: jest.fn(),
   studioFinish: jest.fn(),
   studioCancel: jest.fn(),
+  studioDelete: jest.fn(),
   sendBinary: jest.fn(),
 }));
 jest.mock('../upload', () => ({ fileChecksum: jest.fn(), readDuration: jest.fn(), transfer: jest.fn() }));
@@ -53,6 +54,9 @@ beforeEach(() => {
   jest.mocked(api.studioCancel).mockImplementation(async (id) => {
     store.delete(id);
   });
+  jest.mocked(api.studioDelete).mockImplementation(async (id) => {
+    store.delete(id);
+  });
   jest.mocked(api.sendBinary).mockResolvedValue(item());
   jest.mocked(upload.fileChecksum).mockResolvedValue('hash');
   jest.mocked(upload.readDuration).mockResolvedValue(10);
@@ -81,6 +85,36 @@ async function select(title = metadata.title) {
     fireEvent.click(within(document.querySelector('.studio-list')!).getByRole('button', { name: title }))
   );
 }
+
+it('confirms deletion of an uploaded video, removes it and clears its editor', async () => {
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  await open([item({ status: 'READY' })]);
+  await select();
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: `Eliminar vídeo ${metadata.title}` })));
+  expect(api.studioDelete).not.toHaveBeenCalled();
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: `Eliminar vídeo ${metadata.title}` })));
+  expect(api.studioDelete).toHaveBeenCalledWith('upload-1');
+  expect(screen.getByRole('status')).toHaveTextContent('Vídeo eliminado definitivamente');
+  expect(screen.getByLabelText('Título')).toHaveValue('');
+  expect(screen.queryByRole('button', { name: `Eliminar vídeo ${metadata.title}` })).not.toBeInTheDocument();
+  confirm.mockRestore();
+});
+
+it('keeps processing videos protected and shows failed deletion without losing the item', async () => {
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+  await open([
+    item({ status: 'PROCESSING' }),
+    item({ id: 'ready', status: 'READY', metadata: { ...metadata, title: 'Ready item' } }),
+  ]);
+  expect(screen.getByRole('button', { name: `Eliminar vídeo ${metadata.title}` })).toBeDisabled();
+  jest.mocked(api.studioDelete).mockRejectedValueOnce(new Error('Delete failed'));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Eliminar vídeo Ready item' })));
+  expect(screen.getByRole('alert')).toHaveTextContent('Delete failed');
+  expect(screen.getByRole('button', { name: 'Eliminar vídeo Ready item' })).toBeInTheDocument();
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Eliminar vídeo Ready item' })));
+  expect(screen.queryByRole('button', { name: 'Eliminar vídeo Ready item' })).not.toBeInTheDocument();
+  confirm.mockRestore();
+});
 
 it('names link-only videos Privado and owner-only videos Archivado without changing access semantics', async () => {
   await open([item({ status: 'READY' })]);

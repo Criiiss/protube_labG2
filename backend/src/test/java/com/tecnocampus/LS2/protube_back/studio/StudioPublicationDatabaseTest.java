@@ -20,13 +20,13 @@ class StudioPublicationDatabaseTest {
         jdbc = new JdbcTemplate(new DriverManagerDataSource("jdbc:h2:mem:studioPublication;MODE=PostgreSQL;DB_CLOSE_DELAY=-1", "sa", ""));
         jdbc.execute("DROP ALL OBJECTS");
         jdbc.execute("""
-                CREATE TABLE videos (id BIGINT PRIMARY KEY, title VARCHAR(100), description VARCHAR(5000),
+                CREATE TABLE videos (id BIGINT PRIMARY KEY, owner_id BIGINT DEFAULT 1, title VARCHAR(100), description VARCHAR(5000),
                     thumbnail_name VARCHAR(255), duration_sec DOUBLE PRECISION, visibility VARCHAR(20), status VARCHAR(20),
                     publish_at TIMESTAMP WITH TIME ZONE, age_restricted BOOLEAN, comments_allowed BOOLEAN,
                     language VARCHAR(10), updated_at TIMESTAMP WITH TIME ZONE)
                 """);
-        jdbc.execute("CREATE TABLE video_tags (video_id BIGINT, tag_id BIGINT)");
-        jdbc.execute("CREATE TABLE video_categories (video_id BIGINT, category_id BIGINT)");
+        jdbc.execute("CREATE TABLE video_tags (video_id BIGINT REFERENCES videos(id) ON DELETE CASCADE, tag_id BIGINT)");
+        jdbc.execute("CREATE TABLE video_categories (video_id BIGINT REFERENCES videos(id) ON DELETE CASCADE, category_id BIGINT)");
         jdbc.update("INSERT INTO videos (id, status, visibility) VALUES (42, 'PUBLISHED', 'PUBLIC')");
         publisher = new StudioPublisher(jdbc);
         video = video(metadata()); video.videoId = 42L; video.status = StudioVideo.Status.READY;
@@ -34,6 +34,17 @@ class StudioPublicationDatabaseTest {
 
     long feedCount() {
         return jdbc.queryForObject("SELECT COUNT(*) FROM videos WHERE status = 'PUBLISHED' AND visibility = 'PUBLIC'", Long.class);
+    }
+    @Test void deletingThePublishedRowRemovesAssociationsWithoutDeletingOtherOwnersVideos() {
+        jdbc.execute("CREATE TABLE comments (id BIGINT, video_id BIGINT REFERENCES videos(id) ON DELETE CASCADE)");
+        jdbc.update("INSERT INTO comments VALUES (1, 42)");
+        jdbc.update("INSERT INTO video_tags VALUES (42, 1)");
+        publisher.remove(42L, 2L);
+        assertEquals(1, feedCount());
+        publisher.remove(42L, 1L);
+        assertEquals(0, feedCount());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM comments", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM video_tags", Integer.class));
     }
 
     @Test void scheduledVideoStaysOutOfTheFeedUntilItsExactPublicationTime() {
