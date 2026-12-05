@@ -48,7 +48,7 @@ public class StudioPublisher {
     /** Scheduled videos become PUBLISHED once their date arrives. Returns how many changed. */
     int publishDue(Instant now) {
         if (!schemaReady()) return 0;
-        return jdbc.update("UPDATE videos SET status = 'PUBLISHED', updated_at = now() WHERE status = 'SCHEDULED' AND publish_at <= ?",
+        return jdbc.update("UPDATE videos SET status = 'PUBLISHED', visibility = 'PUBLIC', updated_at = now() WHERE status = 'SCHEDULED' AND publish_at <= ?",
                 Timestamp.from(now));
     }
 

@@ -54,6 +54,7 @@ public class StudioService {
         if (request.checksum == null || !request.checksum.matches("[0-9a-f]{64}"))
             throw error(400, "No se pudo identificar el archivo.");
         var metadata = validate(request.metadata);
+        validateSchedule(metadata, null);
         var existing = videos.findFirstByOwnerIdAndChecksumAndStatus(owner, request.checksum, StudioVideo.Status.UPLOADING);
         if (existing.isPresent() && existing.get().totalBytes == request.bytes) return item(existing.get());
         var video = new StudioVideo();
@@ -106,6 +107,7 @@ public class StudioService {
         var video = owned(owner, id, true);
         if (video.status == StudioVideo.Status.CANCELLED) throw error(404, "No se encontró el vídeo.");
         var metadata = validate(input);
+        validateSchedule(metadata, metadata(video));
         if (metadata.thumbnail().equals("custom") && !Files.isRegularFile(storage.directory(id).resolve("custom.jpg")))
             throw error(400, "Sube primero la miniatura personalizada.");
         video.metadata = encode(metadata);
@@ -191,6 +193,12 @@ public class StudioService {
     private VideoMetadata validate(VideoMetadata metadata) {
         if (metadata == null) throw error(400, "Completa los datos del vídeo.");
         return metadata.validated();
+    }
+
+    private void validateSchedule(VideoMetadata metadata, VideoMetadata previous) {
+        if (metadata.publishAt() != null && !metadata.publishAt().isAfter(Instant.now())
+                && (previous == null || !metadata.publishAt().equals(previous.publishAt())))
+            throw error(400, "Selecciona una fecha y hora futuras para programar la publicación.");
     }
 
     private VideoMetadata metadata(StudioVideo video) {
