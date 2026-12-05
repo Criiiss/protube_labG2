@@ -49,9 +49,9 @@ export function ChannelVideoGrid({
                     : video.status === 'SCHEDULED'
                       ? 'Programado'
                       : video.visibility === 'PRIVATE'
-                        ? 'Privado'
+                        ? 'Archivado'
                         : video.visibility === 'UNLISTED'
-                          ? 'No listado'
+                          ? 'Privado'
                           : 'Público'}
                 </span>
                 {studioId && (

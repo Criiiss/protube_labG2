@@ -63,4 +63,28 @@ class StudioPublicationDatabaseTest {
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM videos", Integer.class));
         assertEquals(42L, video.videoId);
     }
+
+    @Test void ownerOnlyVideosAreArchivedAndCanBeChangedToLinkOnlyWithoutEnteringTheFeed() {
+        publisher.sync(video, metadata("visibility", "PRIVATE", "tags", List.of(), "category", "all").validated(), now);
+        assertEquals("ARCHIVED", jdbc.queryForObject("SELECT status FROM videos WHERE id = 42", String.class));
+        assertEquals("PRIVATE", jdbc.queryForObject("SELECT visibility FROM videos WHERE id = 42", String.class));
+        assertEquals(0, feedCount());
+        publisher.sync(video, metadata("visibility", "UNLISTED", "tags", List.of(), "category", "all").validated(), now);
+        assertEquals("PUBLISHED", jdbc.queryForObject("SELECT status FROM videos WHERE id = 42", String.class));
+        assertEquals("UNLISTED", jdbc.queryForObject("SELECT visibility FROM videos WHERE id = 42", String.class));
+        assertEquals(0, feedCount());
+    }
+
+    @Test void migrationArchivesExistingOwnerOnlyVideosWithoutChangingLinkAccessDraftsOrSchedules() {
+        jdbc.update("INSERT INTO videos (id, status, visibility) VALUES (43, 'PUBLISHED', 'PRIVATE'), (44, 'DRAFT', 'PRIVATE'), (45, 'SCHEDULED', 'PUBLIC'), (46, 'PUBLISHED', 'UNLISTED')");
+        new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.ClassPathResource("db/migration/V7__archive_owner_only_videos.sql"))
+                .execute(jdbc.getDataSource());
+        assertEquals("ARCHIVED", jdbc.queryForObject("SELECT status FROM videos WHERE id = 43", String.class));
+        assertEquals("PRIVATE", jdbc.queryForObject("SELECT visibility FROM videos WHERE id = 43", String.class));
+        assertEquals("DRAFT", jdbc.queryForObject("SELECT status FROM videos WHERE id = 44", String.class));
+        assertEquals("SCHEDULED", jdbc.queryForObject("SELECT status FROM videos WHERE id = 45", String.class));
+        assertEquals("UNLISTED", jdbc.queryForObject("SELECT visibility FROM videos WHERE id = 46", String.class));
+        assertEquals("PUBLISHED", jdbc.queryForObject("SELECT status FROM videos WHERE id = 42", String.class));
+    }
 }

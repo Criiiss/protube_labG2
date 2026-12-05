@@ -7,6 +7,7 @@ import java.util.*;
 public record VideoMetadata(String title, String description, List<String> tags, String category, String language,
                             boolean ageRestricted, boolean commentsAllowed, Visibility visibility,
                             Instant publishAt, boolean draft, String thumbnail) {
+    // Keep persisted/API values compatible: PRIVATE is owner-only (Archivado), UNLISTED is link-only (Privado).
     public enum Visibility { PUBLIC, PRIVATE, UNLISTED }
 
     VideoMetadata validated() {

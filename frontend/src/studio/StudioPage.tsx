@@ -41,8 +41,8 @@ const busyStatus = (item: Item) => item.status === 'QUEUED' || item.status === '
 type Publication = Visibility | 'SCHEDULED' | 'DRAFT';
 const publicationText: Record<Publication, string> = {
   PUBLIC: 'Público',
-  PRIVATE: 'Privado',
-  UNLISTED: 'No listado',
+  PRIVATE: 'Archivado',
+  UNLISTED: 'Privado',
   SCHEDULED: 'Programado',
   DRAFT: 'Borrador',
 };
@@ -457,13 +457,21 @@ export function StudioPage({ editId = null }: { editId?: string | null }) {
                   if (next !== 'SCHEDULED') setSchedule('');
                 }}
               >
-                <option value="PRIVATE">Privado</option>
+                <option value="PRIVATE">Archivado</option>
                 <option value="PUBLIC">Público</option>
-                <option value="UNLISTED">No listado</option>
+                <option value="UNLISTED">Privado</option>
                 <option value="SCHEDULED">Programado</option>
                 <option value="DRAFT">Borrador</option>
               </select>
             </label>
+            {publication === 'UNLISTED' && (
+              <p className="form-hint">
+                Solo quienes tengan el enlace podrán verlo. No aparecerá en el feed ni en el perfil público.
+              </p>
+            )}
+            {publication === 'PRIVATE' && (
+              <p className="form-hint">Solo tú puedes ver este vídeo. Aparecerá en Archivados de tu perfil.</p>
+            )}
             {publication === 'SCHEDULED' && (
               <label className="form-field">
                 Programar publicación (hora local)
@@ -478,8 +486,8 @@ export function StudioPage({ editId = null }: { editId?: string | null }) {
             )}
             {publication === 'DRAFT' && (
               <p className="form-hint">
-                El borrador es privado. Puedes seleccionarlo en Mis vídeos para retomar la edición y publicarlo cuando
-                quieras.
+                Solo tú puedes ver el borrador. Puedes seleccionarlo en Mis vídeos para retomar la edición y publicarlo
+                cuando quieras.
               </p>
             )}
           </fieldset>

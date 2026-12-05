@@ -6,8 +6,8 @@ const studioId = '12345678-1234-1234-1234-123456789abc';
 it.each([
   ['DRAFT', 'PRIVATE', 'Borrador'],
   ['SCHEDULED', 'PUBLIC', 'Programado'],
-  ['PUBLISHED', 'PRIVATE', 'Privado'],
-  ['PUBLISHED', 'UNLISTED', 'No listado'],
+  ['ARCHIVED', 'PRIVATE', 'Archivado'],
+  ['PUBLISHED', 'UNLISTED', 'Privado'],
   ['PUBLISHED', 'PUBLIC', 'Público'],
 ])('lets owners preview and edit their %s / %s uploads', (status, visibility, label) => {
   render(

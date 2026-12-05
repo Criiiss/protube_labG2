@@ -21,7 +21,8 @@ public class StudioPublisher {
     /** Creates or updates the videos row of a READY upload. Run inside the caller's transaction. */
     void sync(StudioVideo video, VideoMetadata m, Instant now) {
         if (video.status != StudioVideo.Status.READY || !schemaReady()) return;
-        String status = m.draft() ? "DRAFT" : m.publishAt() != null && m.publishAt().isAfter(now) ? "SCHEDULED" : "PUBLISHED";
+        String status = m.draft() ? "DRAFT" : m.visibility() == VideoMetadata.Visibility.PRIVATE ? "ARCHIVED"
+                : m.publishAt() != null && m.publishAt().isAfter(now) ? "SCHEDULED" : "PUBLISHED";
         String thumbnail = "/api/studio/play/" + video.id + "/thumbnail";
         String file = "/api/studio/play/" + video.id + "/720.mp4";
         Timestamp publishAt = m.publishAt() == null ? null : Timestamp.from(m.publishAt());

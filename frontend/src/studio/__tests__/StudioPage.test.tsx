@@ -82,6 +82,28 @@ async function select(title = metadata.title) {
   );
 }
 
+it('names link-only videos Privado and owner-only videos Archivado without changing access semantics', async () => {
+  await open([item({ status: 'READY' })]);
+  await select();
+  expect(screen.queryByRole('option', { name: 'No listado' })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Visibilidad'), { target: { value: 'UNLISTED' } });
+  expect(screen.getByRole('option', { name: 'Privado' })).toHaveValue('UNLISTED');
+  expect(screen.getByText(/Solo quienes tengan el enlace/)).toBeInTheDocument();
+  await save();
+  expect(api.studioEdit).toHaveBeenLastCalledWith(
+    'upload-1',
+    expect.objectContaining({ visibility: 'UNLISTED', draft: false })
+  );
+  fireEvent.change(screen.getByLabelText('Visibilidad'), { target: { value: 'PRIVATE' } });
+  expect(screen.getByRole('option', { name: 'Archivado' })).toHaveValue('PRIVATE');
+  expect(screen.getByText(/Solo tú puedes ver/)).toBeInTheDocument();
+  await save();
+  expect(api.studioEdit).toHaveBeenLastCalledWith(
+    'upload-1',
+    expect.objectContaining({ visibility: 'PRIVATE', draft: false })
+  );
+});
+
 it('opens the owner video selected from the profile and preserves editing between polls', async () => {
   const draft = item({ status: 'READY', metadata: { ...metadata, draft: true } });
   store.set(draft.id, draft);
@@ -294,7 +316,7 @@ it('uploads an explicit draft privately, restores its parameters and can later p
   change('Descripción', 'Work in progress');
   change(/Etiquetas/, 'draft, editing');
   change('Visibilidad', 'DRAFT');
-  expect(screen.getByText(/El borrador es privado/)).toBeInTheDocument();
+  expect(screen.getByText(/Solo tú puedes ver el borrador/)).toBeInTheDocument();
   await save();
   expect(api.studioStart).toHaveBeenCalledWith(
     'clip.mp4',
