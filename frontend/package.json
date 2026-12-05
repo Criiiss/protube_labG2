@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "test": "jest --collectCoverage=true --coverage",
     "test:videos": "jest --config jest.videos.config.ts --runInBand",
+    "test:studio": "jest --config jest.studio.config.ts --runInBand",
     "precommit": "lint-staged",
     "prepare": "husky"
   },
