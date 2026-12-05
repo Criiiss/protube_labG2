@@ -54,8 +54,9 @@ flowchart LR
 |---|---|
 | Borrador | `status = 'DRAFT'` |
 | Público con fecha futura | `status = 'SCHEDULED'`, `publish_at` = fecha |
-| Resto | `status = 'PUBLISHED'` |
-| Público / Privado / No listado | `visibility = 'PUBLIC' / 'PRIVATE' / 'UNLISTED'` |
+| Archivado (solo propietario, sin ser borrador) | `status = 'ARCHIVED'`, `visibility = 'PRIVATE'` |
+| Público o Privado por enlace | `status = 'PUBLISHED'` |
+| Público / Archivado / Privado | `visibility = 'PUBLIC' / 'PRIVATE' / 'UNLISTED'` (valores internos compatibles) |
 | 18+, permitir comentarios, idioma | `age_restricted`, `comments_allowed`, `language` |
 | Etiquetas, categoría | `video_tags`, `video_categories` (en minúsculas) |
 | Archivo y miniatura | `file_name = /api/studio/play/{id}/720.mp4`, `thumbnail_name = /api/studio/play/{id}/thumbnail` |
@@ -63,24 +64,27 @@ flowchart LR
 - Cada 30 s el worker pasa a `PUBLISHED` los vídeos `SCHEDULED` cuya `publish_at` ya ha llegado.
 - En el catálogo se reproducen con el reproductor general (`#/watch?video={id de videos}`, con comentarios). El enlace
   **Ver vídeo** de Studio abre la vista previa del propietario (`#/watch?id={id de Studio}`), que también funciona
-  con vídeos privados o no listados.
+  con vídeos archivados o privados mediante enlace.
 - ⚠️ Con el perfil `dev` (H2) no existe la tabla `videos`: Studio sube y convierte, pero no publica en el catálogo.
 
 ## Comportamiento del servidor
 
 ### Programados y borradores
 
-Desde **Mi perfil**, las tarjetas de tus vídeos subidos muestran **Editar vídeo y estado**, que abre Studio con ese vídeo seleccionado. Cambia la visibilidad a Público, Privado, No listado, Programado o Borrador y guarda los cambios; **Volver a mi perfil** vuelve a cargar sus pestañas. Publicados incluye también tus vídeos privados y no listados, identificados por su visibilidad; el perfil público solo muestra los públicos. Los borradores y programados se previsualizan con la sesión del propietario.
+Desde **Mi perfil**, las tarjetas de tus vídeos subidos muestran **Editar vídeo y estado**, que abre Studio con ese vídeo seleccionado. Cambia la visibilidad a Público, Privado, Archivado, Programado o Borrador y guarda los cambios; **Volver a mi perfil** vuelve a cargar sus pestañas. Publicados incluye tus vídeos públicos y privados por enlace; los de acceso exclusivo del propietario aparecen en Archivados. El perfil público solo muestra los públicos.
 
-En el selector **Visibilidad** se puede elegir Público, Privado, No listado, **Programado** o **Borrador**:
+En el selector **Visibilidad** se puede elegir Público, Privado, Archivado, **Programado** o **Borrador**:
+
+- **Privado:** accesible para cualquiera que tenga el enlace; no aparece en el feed, búsquedas ni perfil público. Antes se llamaba No listado y conserva el valor interno `UNLISTED` para mantener los vídeos y enlaces existentes.
+- **Archivado:** únicamente puede verlo su propietario, incluso conociendo el enlace. Antes se llamaba Privado y conserva el valor interno `PRIVATE`. La migración V7 mueve los antiguos vídeos `PUBLISHED` con esa visibilidad al estado `ARCHIVED`; no modifica borradores ni programados.
 
 - **Programado:** muestra un campo de fecha y hora local obligatorio. La fecha debe ser futura; el navegador la convierte a UTC al enviarla y el servidor también la valida. El vídeo permanece fuera del feed y solo el propietario puede previsualizarlo hasta su publicación. Una vez procesado, el trabajador lo cambia a público cuando llega la fecha (comprobación cada 30 segundos). Si el procesamiento termina después de la fecha elegida, se publica al quedar listo.
-- **Borrador:** guarda el vídeo y sus parámetros con visibilidad privada y sin fecha de publicación. Para retomarlo, entra en Studio y selecciona su título en **Mis vídeos**. Puedes seguir editándolo y guardarlo como borrador, cambiarlo a Público o elegir Programado; no hace falta volver a subir el archivo si ya se recibió completo.
-- El botón secundario **Guardar borrador** también convierte una subida o programación en borrador privado y elimina su fecha. La lista muestra tanto el estado de procesamiento como el de publicación y, para los programados, su fecha local.
+- **Borrador:** guarda el vídeo y sus parámetros con acceso exclusivo del propietario y sin fecha de publicación. Para retomarlo, entra en Studio y selecciona su título en **Mis vídeos**. Puedes seguir editándolo y guardarlo como borrador, cambiarlo a Público o elegir Programado; no hace falta volver a subir el archivo si ya se recibió completo.
+- El botón secundario **Guardar borrador** también convierte una subida o programación en borrador exclusivo del propietario y elimina su fecha. La lista muestra tanto el estado de procesamiento como el de publicación y, para los programados, su fecha local.
 
 La programación y los borradores reutilizan los campos existentes (`draft`, `publishAt`, `visibility`); no requieren una migración nueva. El servidor permite conservar la fecha histórica al editar los metadatos de un vídeo que ya se publicó, pero rechaza introducir una programación nueva en el pasado.
 
-- Solo el propietario puede administrar el vídeo. Un vídeo privado, programado para más adelante o en borrador solo se puede previsualizar desde la cuenta propietaria una vez listo. El no listado es accesible por enlace. El catálogo incluye únicamente vídeos públicos y publicados.
+- Solo el propietario puede administrar el vídeo. Un vídeo archivado, programado para más adelante o en borrador solo se puede previsualizar desde la cuenta propietaria una vez listo. El privado es accesible por enlace. El catálogo incluye únicamente vídeos públicos y publicados.
 - La restricción 18+ comprueba la fecha de nacimiento de la sesión: el catálogo solo los muestra a mayores de edad y a su propietario, y la búsqueda no los indexa. La preferencia de comentarios se guarda en `videos.comments_allowed` y se muestra en la página del vídeo.
 - Los archivos se guardan fuera de la ruta pública `/media`. El servidor verifica tamaño, SHA-256 y duración antes de publicar. Un fallo conserva el registro con estado **Error** para que el propietario pueda descartarlo.
 - Flyway aplica V3 (`studio_videos`) y V6 (enlace con `videos`) en PostgreSQL. En desarrollo, H2 sigue en memoria: los registros y el progreso no sobreviven al reinicio del backend. Con PostgreSQL y almacenamiento persistente se conserva el progreso. El trabajador está pensado para una sola instancia del backend y retoma los trabajos que quedaron procesándose al reiniciar.
