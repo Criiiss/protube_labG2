@@ -9,6 +9,8 @@ beforeEach(() => {
 });
 
 it('uses authenticated API contracts for upload creation, editing and lifecycle operations', async () => {
+  await studio.studioDelete('u');
+  expect(api).toHaveBeenLastCalledWith('/studio/videos/u/permanent', undefined, 'DELETE');
   jest.mocked(api).mockResolvedValue(item());
   await studio.studioList();
   expect(api).toHaveBeenLastCalledWith('/studio/videos');

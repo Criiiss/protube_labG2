@@ -88,4 +88,8 @@ La programación y los borradores reutilizan los campos existentes (`draft`, `pu
 
 ## Validación
 
+### Eliminación definitiva
+
+En **Mis vídeos**, **Eliminar vídeo** pide confirmación y borra la subida del propietario, su publicación y sus archivos. Un vídeo que se está procesando se puede eliminar cuando termine. La cancelación de subidas conserva su comportamiento anterior. Consulta [eliminación y suscripciones](SUBSCRIPTIONS_AND_VIDEO_DELETION.md) para los permisos, la limpieza tras el commit y las pruebas añadidas.
+
 Las pruebas de Studio cubren reanudación, cancelación, permisos, borradores, visibilidad, horario, miniaturas y la publicación en `videos` (corren sobre PostgreSQL con Testcontainers). Para ejecutar la suite completa con su cobertura hace falta FFmpeg; la conversión real comprueba archivos MP4, MOV y WebM y necesita también el codificador `libvpx-vp9` para generar un WebM de prueba. Lo más sencillo es `docker compose run --rm backend-tests` (ver [DOCKER.md](DOCKER.md)), que ya trae todo. La integración continua instala FFmpeg antes de ejecutar Maven.

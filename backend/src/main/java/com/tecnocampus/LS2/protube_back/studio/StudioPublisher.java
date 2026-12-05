@@ -14,9 +14,20 @@ import java.util.*;
 @Component
 public class StudioPublisher {
     private final JdbcTemplate jdbc;
+    private final org.springframework.context.ApplicationEventPublisher events;
     private Boolean schemaReady;
 
-    public StudioPublisher(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    @org.springframework.beans.factory.annotation.Autowired
+    public StudioPublisher(JdbcTemplate jdbc, org.springframework.context.ApplicationEventPublisher events) { this.jdbc = jdbc; this.events = events; }
+    StudioPublisher(JdbcTemplate jdbc) { this(jdbc, event -> {}); }
+    public record VideoDeleted(Long id) {}
+
+    void remove(Long id, Long owner) {
+        if (id != null && schemaReady()) {
+            jdbc.update("DELETE FROM videos WHERE id = ? AND owner_id = ?", id, owner);
+            events.publishEvent(new VideoDeleted(id));
+        }
+    }
 
     /** Creates or updates the videos row of a READY upload. Run inside the caller's transaction. */
     void sync(StudioVideo video, VideoMetadata m, Instant now) {

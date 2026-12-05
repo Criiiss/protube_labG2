@@ -55,6 +55,7 @@ export const studioStart = (filename: string, bytes: number, checksum: string, m
 export const studioEdit = (id: string, metadata: Metadata) => api<Item>(`/studio/videos/${id}`, metadata, 'PATCH');
 export const studioFinish = (id: string) => api<Item>(`/studio/videos/${id}/finish`, {});
 export const studioCancel = (id: string) => api<void>(`/studio/videos/${id}`, undefined, 'DELETE');
+export const studioDelete = (id: string) => api<void>(`/studio/videos/${id}/permanent`, undefined, 'DELETE');
 export const studioPlayback = (id: string) => api<Playback>(`/studio/play/${id}`);
 
 export async function sendBinary(path: string, body: Blob, signal?: AbortSignal): Promise<Item> {
