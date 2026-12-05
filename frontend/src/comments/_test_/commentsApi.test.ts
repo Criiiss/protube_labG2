@@ -24,6 +24,13 @@ describe('comments API', () => {
     expect(mockedApi).toHaveBeenLastCalledWith('/videos/a%2Fb/comments', { content: 'hello', parentId: 4 }, 'POST');
   });
 
+  it('creates a root comment with no parent and returns the server response', async () => {
+    const response = { id: 8, content: 'root' };
+    mockedApi.mockResolvedValue(response);
+    await expect(createComment('a/b', 'root')).resolves.toBe(response);
+    expect(mockedApi).toHaveBeenCalledWith('/videos/a%2Fb/comments', { content: 'root', parentId: null }, 'POST');
+  });
+
   it('builds update, delete, like and unlike requests', async () => {
     mockedApi.mockResolvedValue({});
     await updateVideoComment('v', 2, 'new');
