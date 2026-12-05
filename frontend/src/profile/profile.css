@@ -758,3 +758,13 @@
 .profile-form-hint a {
   color: #60a5fa;
 }
+.channel-video-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 16px;
+  color: #9aa4b2;
+  font-size: 0.85rem;
+}

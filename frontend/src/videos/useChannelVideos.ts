@@ -19,7 +19,7 @@ export function useChannelVideos(userId: number, tab: VideoTab = 'published', is
     setLoading(true);
     setError(null);
 
-    const request = isOwner && tab !== 'published' ? getMyChannelVideos(userId, tab) : getPublicChannelVideos(userId);
+    const request = isOwner ? getMyChannelVideos(userId, tab) : getPublicChannelVideos(userId);
     request
       .then((loadedVideos) => {
         if (active) {

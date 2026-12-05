@@ -312,7 +312,11 @@ function App() {
   } else if (route === '/playlist') {
     content = <PlaylistPage key={params.get('id')} id={params.get('id') ?? ''} renderVideos={cards} />;
   } else if (route === '/studio') {
-    content = session.user ? <StudioPage key={session.user.id} /> : <p role="status">Comprobando tu sesión…</p>;
+    content = session.user ? (
+      <StudioPage key={`${session.user.id}:${params.get('edit') || ''}`} editId={params.get('edit')} />
+    ) : (
+      <p role="status">Comprobando tu sesión…</p>
+    );
   } else {
     content = (
       <>

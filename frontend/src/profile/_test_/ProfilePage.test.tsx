@@ -4,6 +4,7 @@ import * as api from '../profileApi';
 import { useChannelVideos } from '../../videos/useChannelVideos';
 import { deferred, profile } from '../../../test-support/profileFixtures';
 import type { MyProfile } from '../types';
+import { video } from '../../../test-support/videoFixtures';
 
 jest.mock('../profileApi');
 jest.mock('../../videos/useChannelVideos');
@@ -16,6 +17,26 @@ beforeEach(() => {
   requests.updateProfile.mockResolvedValue(profile);
   requests.changeUsername.mockResolvedValue({ ...profile, username: 'new_owner' });
   channel.mockReturnValue({ videos: [], loading: false, error: null });
+});
+
+it('provides an editor link for the uploaded videos in scheduled and draft tabs', async () => {
+  const studioId = '12345678-1234-1234-1234-123456789abc';
+  channel.mockImplementation((_id, tab) => ({
+    videos: [
+      { ...video, status: tab === 'drafts' ? 'DRAFT' : 'SCHEDULED', videoUrl: `/api/studio/play/${studioId}/720.mp4` },
+    ],
+    loading: false,
+    error: null,
+  }));
+  render(<ProfilePage userId={1} onUpdated={jest.fn()} />);
+  await screen.findByRole('button', { name: 'Editar perfil' });
+  for (const tab of ['Programados', 'Borradores']) {
+    fireEvent.click(screen.getByRole('tab', { name: tab }));
+    expect(screen.getByRole('link', { name: `Editar vídeo ${video.title}` })).toHaveAttribute(
+      'href',
+      `#/studio?edit=${studioId}`
+    );
+  }
 });
 
 it('loads the owner profile and switches between all video tabs and analytics', async () => {

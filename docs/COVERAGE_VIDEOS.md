@@ -23,11 +23,13 @@ Los comandos específicos exigen al menos el 90% en cada métrica tanto al conju
 
 Las pruebas del hook simulan las peticiones y las del reproductor simulan `CommentsSection`; no son pruebas de navegador ni validan la reproducción real de archivos multimedia. Se conservan las pruebas anteriores, incluido `videoApi.test.ts`, que simula la propia API y por sí solo no demuestra su funcionamiento. La API real se cubre en `channelVideosApi.test.ts`.
 
-## Incidencia funcional previa detectada
+## Incidencia funcional del listado del propietario: corregida en preproduccion
 
-`ChannelVideoService.getOwnerVideosByStatus` no selecciona `display_name`, `avatar_url` ni `description`, pero el método compartido `mapVideo` intenta leer esas columnas. Las pruebas existentes de esa consulta utilizan un `ResultSet` simulado y no detectan la discrepancia. Las pruebas nuevas con SQL real se limitan al listado público; el listado del propietario sigue pendiente de una corrección y una prueba de integración específicas.
+La consulta `ChannelVideoService.getOwnerVideosByStatus` omitía `display_name`, `avatar_url` y `description`, que `mapVideo` intentaba leer. Se añaden las columnas y el `LEFT JOIN` con `user_profiles`, conservando canales sin perfil adicional. Dos pruebas de integración nuevas ejecutan la consulta con H2: verifican Programados, Borradores y Archivados, el aislamiento entre propietarios y la inclusión de privados/no listados únicamente en el listado del dueño.
 
-No se cambia ese comportamiento en esta rama de cobertura. Tener el 100% de cobertura no implica que todos los escenarios funcionales estén validados.
+En el perfil propio se usa la API del propietario también para Publicados, evitando que desaparezcan los vídeos al hacerlos privados o no listados. Los vídeos subidos desde Studio muestran un enlace al editor del vídeo concreto; la previsualización del dueño usa la ruta de Studio. El perfil público conserva su API y no muestra controles de edición.
+
+Validación tras esta corrección: 54 pruebas de Vídeos frontend y 20 de Vídeos backend, con el 100% en todas las métricas. Perfil: 82 pruebas y cobertura del 100%. Studio frontend: 52 pruebas, 100% de líneas/funciones/sentencias y 99,25% de ramas; cada archivo supera el 90%. Regresión completa del frontend: 317 casos en 43 suites y una instantánea, todos correctos. Compilación y lint de los archivos TypeScript de Vídeos y Studio modificados: correctos. No se ha ejecutado la integración PostgreSQL ni la suite global del backend.
 
 ## Ejecutar
 

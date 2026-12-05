@@ -253,6 +253,7 @@ export function ProfilePage({ userId, onUpdated }: ProfilePageProps) {
 
             {!isLoadingVideos && !hasVideoError && (
               <ChannelVideoGrid
+                editable
                 videos={channelVideos.videos}
                 emptyTitle={getEmptyTitle(activeVideoTab)}
                 emptyDescription={getEmptyDescription(activeVideoTab)}

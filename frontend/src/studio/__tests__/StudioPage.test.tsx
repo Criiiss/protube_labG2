@@ -82,6 +82,33 @@ async function select(title = metadata.title) {
   );
 }
 
+it('opens the owner video selected from the profile and preserves editing between polls', async () => {
+  const draft = item({ status: 'READY', metadata: { ...metadata, draft: true } });
+  store.set(draft.id, draft);
+  render(<StudioPage editId={draft.id} />);
+  await act(async () => {});
+  expect(screen.getByLabelText('Visibilidad')).toHaveValue('DRAFT');
+  expect(screen.getByLabelText('Título')).toHaveValue(metadata.title);
+  expect(screen.getByRole('link', { name: 'Volver a mi perfil' })).toHaveAttribute('href', '#/profile');
+  change('Título', 'Updated draft');
+  await act(async () => jest.advanceTimersByTime(2500));
+  expect(screen.getByLabelText('Título')).toHaveValue('Updated draft');
+  change('Visibilidad', 'PUBLIC');
+  await save();
+  expect(api.studioEdit).toHaveBeenLastCalledWith(
+    draft.id,
+    expect.objectContaining({ title: 'Updated draft', draft: false, visibility: 'PUBLIC' })
+  );
+  expect(api.studioStart).not.toHaveBeenCalled();
+});
+
+it('reports missing or inaccessible profile editor links without selecting another video', async () => {
+  render(<StudioPage editId="not-owned" />);
+  await act(async () => {});
+  expect(screen.getByRole('alert')).toHaveTextContent('No se encontró el vídeo o no tienes permiso');
+  expect(screen.getByLabelText('Título')).toHaveValue('');
+});
+
 it('validates filename, empty files, size and duration before allocating an upload', async () => {
   await open();
   await choose();

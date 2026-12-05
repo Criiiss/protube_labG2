@@ -22,6 +22,7 @@ describe('channelVideosApi', () => {
   });
 
   it.each([
+    ['published', 'PUBLISHED'],
     ['scheduled', 'SCHEDULED'],
     ['archived', 'ARCHIVED'],
     ['drafts', 'DRAFT'],
@@ -67,6 +68,7 @@ describe('channelVideosApi', () => {
     const videos = await getPublicChannelVideos(4);
     expect(videos).toHaveLength(2);
     expect(videos[0]).toMatchObject({ id: 'demo-public-1', thumbnail: '/dog.png' });
+    await expect(getMyChannelVideos(4, 'published')).resolves.toEqual(videos);
     await expect(getMyChannelVideos(4, 'drafts')).resolves.toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
   });

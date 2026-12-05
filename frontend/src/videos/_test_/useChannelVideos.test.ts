@@ -24,7 +24,7 @@ it('loads public videos by default', async () => {
   expect(myVideos).not.toHaveBeenCalled();
 });
 
-it.each(['scheduled', 'archived', 'drafts'] as const)('loads the owner tab %s', async (tab) => {
+it.each(['published', 'scheduled', 'archived', 'drafts'] as const)('loads the owner tab %s', async (tab) => {
   const hook = renderHook(() => useChannelVideos(2, tab, true));
   await waitFor(() => expect(hook.result.current.loading).toBe(false));
   expect(myVideos).toHaveBeenCalledWith(2, tab);
@@ -32,7 +32,7 @@ it.each(['scheduled', 'archived', 'drafts'] as const)('loads the owner tab %s', 
 });
 
 it.each([
-  [true, 'published'],
+  [false, 'published'],
   [false, 'drafts'],
 ] as const)('uses public data for owner=%s tab=%s', async (owner, tab) => {
   const hook = renderHook(() => useChannelVideos(2, tab, owner));

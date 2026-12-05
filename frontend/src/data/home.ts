@@ -17,6 +17,8 @@ export interface Video {
   videoUrl?: string;
   viewCount?: number;
   createdAt?: string;
+  status?: string;
+  visibility?: string;
 }
 
 export const categories: Category[] = [

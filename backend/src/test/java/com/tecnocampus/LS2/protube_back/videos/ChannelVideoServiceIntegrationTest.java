@@ -73,4 +73,32 @@ class ChannelVideoServiceIntegrationTest {
         jdbc.update("INSERT INTO videos VALUES (?, ?, 'Title', 'Description', 12, ?, 61, 'clip.mp4', 'thumb.png', ?, ?)",
                 id, owner, Timestamp.from(Instant.parse(createdAt)), status, visibility);
     }
+
+    @Test
+    void ownerCanListScheduledDraftAndArchivedVideosWithTheirMetadata() {
+        jdbc.update("INSERT INTO user_profiles VALUES (1, 'Owner name', 'avatar.png')");
+        long id = 1;
+        for (String status : List.of("DRAFT", "SCHEDULED", "ARCHIVED")) {
+            insert(id++, 1, status, "PRIVATE", "2026-01-01T10:00:00Z");
+            insert(id++, 2, status, "PRIVATE", "2026-01-01T10:00:00Z");
+            var result = service.getOwnerVideosByStatus(1L, status);
+            assertEquals(1, result.size());
+            assertEquals(status, result.getFirst().status());
+            assertEquals("PRIVATE", result.getFirst().visibility());
+            assertEquals("Owner name", result.getFirst().displayName());
+            assertEquals("/media/avatar.png", result.getFirst().avatarUrl());
+            assertEquals("Description", result.getFirst().description());
+        }
+        assertTrue(service.getPublicVideosByUserId(1L).isEmpty());
+    }
+
+    @Test
+    void ownerListingIncludesPrivateAndUnlistedPublishedVideosWithoutRevealingThemPublicly() {
+        insert(1, 1, "PUBLISHED", "PUBLIC", "2026-01-01T10:00:00Z");
+        insert(2, 1, "PUBLISHED", "PRIVATE", "2026-02-01T10:00:00Z");
+        insert(3, 1, "PUBLISHED", "UNLISTED", "2026-03-01T10:00:00Z");
+        assertEquals(List.of("3", "2", "1"), service.getOwnerVideosByStatus(1L, "PUBLISHED").stream().map(video -> video.id()).toList());
+        assertNull(service.getOwnerVideosByStatus(1L, "PUBLISHED").getFirst().displayName());
+        assertEquals(List.of("1"), service.getPublicVideosByUserId(1L).stream().map(video -> video.id()).toList());
+    }
 }

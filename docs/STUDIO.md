@@ -70,6 +70,8 @@ flowchart LR
 
 ### Programados y borradores
 
+Desde **Mi perfil**, las tarjetas de tus vídeos subidos muestran **Editar vídeo y estado**, que abre Studio con ese vídeo seleccionado. Cambia la visibilidad a Público, Privado, No listado, Programado o Borrador y guarda los cambios; **Volver a mi perfil** vuelve a cargar sus pestañas. Publicados incluye también tus vídeos privados y no listados, identificados por su visibilidad; el perfil público solo muestra los públicos. Los borradores y programados se previsualizan con la sesión del propietario.
+
 En el selector **Visibilidad** se puede elegir Público, Privado, No listado, **Programado** o **Borrador**:
 
 - **Programado:** muestra un campo de fecha y hora local obligatorio. La fecha debe ser futura; el navegador la convierte a UTC al enviarla y el servidor también la valida. El vídeo permanece fuera del feed y solo el propietario puede previsualizarlo hasta su publicación. Una vez procesado, el trabajador lo cambia a público cuando llega la fecha (comprobación cada 30 segundos). Si el procesamiento termina después de la fecha elegida, se publica al quedar listo.

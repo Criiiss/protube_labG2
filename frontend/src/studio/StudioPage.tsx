@@ -49,7 +49,7 @@ const publicationText: Record<Publication, string> = {
 const publicationOf = (data: Metadata): Publication =>
   data.draft ? 'DRAFT' : data.publishAt && new Date(data.publishAt) > new Date() ? 'SCHEDULED' : data.visibility;
 
-export function StudioPage() {
+export function StudioPage({ editId = null }: { editId?: string | null }) {
   const [items, setItems] = useState<Item[]>([]);
   const [limits, setLimits] = useState<Limits>();
   const [metadata, setMetadata] = useState<Metadata>(defaults);
@@ -68,6 +68,7 @@ export function StudioPage() {
   const selectionRequest = useRef(0);
   const uploadId = useRef<string | undefined>(undefined);
   const cancellation = useRef(false);
+  const requestedEdit = useRef(editId);
 
   function handleError(error: unknown) {
     if (error instanceof ApiError && error.status === 401) window.location.hash = '/login?next=studio';
@@ -88,6 +89,12 @@ export function StudioPage() {
           setNotice(finished.map((item) => `${item.metadata.title}: ${statusText[item.status]}`).join(' · '));
         previous.current = new Map(data.map((item) => [item.id, item.status]));
         setItems(data);
+        if (requestedEdit.current) {
+          const item = data.find((candidate) => candidate.id === requestedEdit.current);
+          requestedEdit.current = null;
+          if (item) select(item);
+          else setMessage('No se encontró el vídeo o no tienes permiso para editarlo.');
+        }
       } catch (error) {
         if (mounted) handleError(error);
       }
@@ -270,6 +277,11 @@ export function StudioPage() {
           Nuevo vídeo
         </button>
       </div>
+      {editId && (
+        <a className="text-button" href="#/profile">
+          Volver a mi perfil
+        </a>
+      )}
       {message && (
         <p className="form-message" role="alert">
           {message}

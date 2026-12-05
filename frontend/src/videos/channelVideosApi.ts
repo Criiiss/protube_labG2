@@ -57,12 +57,13 @@ export async function getPublicChannelVideos(userId: number): Promise<Video[]> {
   return requestVideos(`${getEnv().API_BASE_URL}/profiles/${userId}/videos`);
 }
 
-export async function getMyChannelVideos(userId: number, tab: Exclude<VideoTab, 'published'>): Promise<Video[]> {
+export async function getMyChannelVideos(userId: number, tab: VideoTab): Promise<Video[]> {
   if (isDemoMode()) {
-    return [];
+    return tab === 'published' ? DEMO_CHANNEL_VIDEOS : [];
   }
 
-  const statusByTab: Record<Exclude<VideoTab, 'published'>, string> = {
+  const statusByTab: Record<VideoTab, string> = {
+    published: 'PUBLISHED',
     scheduled: 'SCHEDULED',
     archived: 'ARCHIVED',
     drafts: 'DRAFT',
