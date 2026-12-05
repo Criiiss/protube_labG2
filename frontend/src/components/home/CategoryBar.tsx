@@ -24,7 +24,9 @@ export function CategoryBar({
           aria-pressed={selected === category.id}
           onClick={() => onSelect(category.id)}
         >
-          {category.label}
+          {category.label.replace(/(^\s*|&\s*)(\p{L})/gu, (_, prefix: string, letter: string) =>
+            prefix + letter.toLocaleUpperCase('es')
+          )}
         </button>
       ))}
       {loading && (

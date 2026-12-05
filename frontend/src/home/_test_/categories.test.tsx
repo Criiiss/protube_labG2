@@ -70,7 +70,7 @@ it('renders database labels, exposes selection, loading, errors and retry', () =
   const retry = jest.fn();
   const view = render(
     <CategoryBar
-      categories={[{ id: '7', label: 'Science & technology' }]}
+      categories={[{ id: '7', label: 'science & technology' }]}
       selected="7"
       onSelect={select}
       loading
@@ -78,9 +78,9 @@ it('renders database labels, exposes selection, loading, errors and retry', () =
       onRetry={retry}
     />
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Science & technology' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Science & Technology' }));
   expect(select).toHaveBeenCalledWith('7');
-  expect(screen.getByRole('button', { name: 'Science & technology' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Science & Technology' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('status')).toHaveTextContent('Cargando');
   expect(screen.getByRole('alert')).toHaveTextContent('Could not load');
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar categorías' }));
