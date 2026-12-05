@@ -1,0 +1,88 @@
+/* Existing dark colors remain the fallbacks in each component stylesheet. */
+:root[data-theme='light'] {
+  --theme-page: #f3f6fb;
+  --theme-surface: #ffffff;
+  --theme-raised: #e8eef7;
+  --theme-field: #f8fafd;
+  --theme-header: #fffffff5;
+  --theme-sidebar: #f9fbff;
+  --theme-subheader: #f3f6fbf5;
+  --theme-text: #192b44;
+  --theme-muted: #52647e;
+  --theme-border: #d3deec;
+  --theme-hover: #173a6410;
+  --theme-link: #155eb7;
+  --theme-accent: #1764c0;
+  --theme-danger: #ad233b;
+  --theme-danger-bg: #fff0f2;
+  --theme-success: #08734e;
+  --theme-warning: #855800;
+  --blue: #1764c0;
+}
+
+.theme-toggle {
+  position: fixed;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 1px solid #369cff70;
+  border-radius: 50%;
+  color: var(--theme-text, #edf5ff);
+  background: var(--theme-surface, #192331);
+  box-shadow:
+    0 6px 24px #0002,
+    0 0 14px #369cff20;
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
+}
+.theme-toggle:hover {
+  transform: translateY(-2px);
+}
+.theme-toggle:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 4px;
+}
+/* Leave room for the floating switch when transient notifications are shown. */
+.app-shell .notice {
+  bottom: 88px;
+}
+:root[data-theme='light'] .category-chip.selected {
+  background: var(--theme-accent);
+  color: #fff;
+}
+:root[data-theme='light'] .primary-button,
+:root[data-theme='light'] .profile-primary-button {
+  background: var(--theme-accent);
+}
+.duration {
+  color: #fff;
+}
+:root[data-theme='light'] .profile-tab--active,
+:root[data-theme='light'] .profile-video-tab--active {
+  color: var(--theme-text);
+}
+:root[data-theme='light'] input,
+:root[data-theme='light'] select,
+:root[data-theme='light'] textarea {
+  color-scheme: light;
+}
+@media (max-width: 600px) {
+  .theme-toggle {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    width: 46px;
+    height: 46px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle {
+    transition: none;
+  }
+}

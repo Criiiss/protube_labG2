@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "preview": "vite preview",
     "test": "jest --collectCoverage=true --coverage",
+    "test:theme": "jest --config jest.theme.config.ts --runInBand",
     "test:comments": "jest --config jest.comments.config.ts --runInBand",
     "test:auth": "jest --config jest.auth.config.ts --runInBand",
     "test:profile": "jest --config jest.profile.config.ts --runInBand",
