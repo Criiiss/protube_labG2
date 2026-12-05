@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "test": "jest --collectCoverage=true --coverage",
     "test:categories": "jest --config jest.categories.config.ts --runInBand",
+    "test:playlists": "jest --config jest.playlists.config.ts --runInBand",
     "test:subscriptions": "jest --config jest.subscriptions.config.ts --runInBand",
     "test:theme": "jest --config jest.theme.config.ts --runInBand",
     "test:comments": "jest --config jest.comments.config.ts --runInBand",

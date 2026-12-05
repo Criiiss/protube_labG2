@@ -3,6 +3,7 @@ import fetchMock from 'jest-fetch-mock';
 import type { Video } from '../../data/home';
 import { PlaylistDialog } from '../PlaylistDialog';
 import { MyPlaylistsPage, PlaylistPage } from '../PlaylistPages';
+import { VideoCard } from '../../components/home/VideoCard';
 
 const video = (id: string): Video => ({
   id,
@@ -100,6 +101,33 @@ describe('PlaylistDialog', () => {
 });
 
 describe('PlaylistPage', () => {
+  it('displays the actual thumbnail of each saved video', async () => {
+    fetchMock.mockResponseOnce(
+      JSON.stringify({
+        id: 4,
+        title: 'Viaje',
+        visibility: 'PUBLIC',
+        owner: 'ana',
+        mine: false,
+        videos: [
+          { ...video('1'), thumbnail: '/media/first.jpg' },
+          { ...video('2'), thumbnail: 'https://example.com/second.jpg' },
+        ],
+      })
+    );
+    render(
+      <PlaylistPage id="4" renderVideos={(items) => items.map((item) => <VideoCard key={item.id} video={item} />)} />
+    );
+    expect((await screen.findByRole('button', { name: 'Ver Vídeo 1' })).querySelector('img')).toHaveAttribute(
+      'src',
+      '/media/first.jpg'
+    );
+    expect(screen.getByRole('button', { name: 'Ver Vídeo 2' }).querySelector('img')).toHaveAttribute(
+      'src',
+      'https://example.com/second.jpg'
+    );
+  });
+
   const detail = (overrides = {}) =>
     JSON.stringify({
       id: 4,
