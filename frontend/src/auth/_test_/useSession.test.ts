@@ -30,7 +30,9 @@ describe('useSession', () => {
     await act(async () => {});
     expect(result.current.user).toEqual(user);
     expect(result.current.loading).toBe(false);
-    act(() => window.dispatchEvent(new Event('focus')));
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
     expect(api).toHaveBeenCalledWith('/auth/session');
   });
 
@@ -59,7 +61,9 @@ describe('useSession', () => {
     const { unmount } = renderHook(() => useSession());
     await act(async () => {});
     const calls = (api as jest.Mock).mock.calls.length;
-    act(() => jest.advanceTimersByTime(60000));
+    await act(async () => {
+      jest.advanceTimersByTime(60000);
+    });
     expect((api as jest.Mock).mock.calls.length).toBeGreaterThan(calls);
     unmount();
     const afterUnmount = (api as jest.Mock).mock.calls.length;
