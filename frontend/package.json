@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "preview": "vite preview",
     "test": "jest --collectCoverage=true --coverage",
+    "test:studio": "jest --config jest.studio.config.ts --runInBand",
     "precommit": "lint-staged",
     "prepare": "husky"
   },
