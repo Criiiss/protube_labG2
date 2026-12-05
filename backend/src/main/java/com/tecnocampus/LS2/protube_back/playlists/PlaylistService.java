@@ -55,15 +55,21 @@ public class PlaylistService {
         Detail playlist = found.get(0);
         // The owner keeps seeing videos that later became private; everyone else only public published ones
         List<SearchService.VideoHit> videos = jdbc.query("""
-                SELECT v.id, v.title, v.duration_sec, v.view_count, v.created_at, u.username
+                SELECT v.id, v.title, v.duration_sec, v.view_count, v.created_at, v.thumbnail_name, u.username
                 FROM playlist_videos pv JOIN videos v ON v.id = pv.video_id JOIN users u ON u.id = v.owner_id
                 WHERE pv.playlist_id = ? AND (? OR (v.status = 'PUBLISHED' AND v.visibility = 'PUBLIC'))
                 ORDER BY pv.position""", (row, i) -> SearchService.hit(SearchDocument.of(row.getString("id"),
                 row.getString("title"), row.getString("username"), List.of(), "", row.getDouble("duration_sec"),
-                row.getLong("view_count"), row.getTimestamp("created_at").toInstant(), "/dog.png")),
+                row.getLong("view_count"), row.getTimestamp("created_at").toInstant(), thumbnailUrl(row.getString("thumbnail_name")))),
                 playlistId, playlist.mine());
         return new Detail(playlist.id(), playlist.title(), playlist.description(), playlist.visibility(), playlist.owner(),
                 playlist.mine(), videos);
+    }
+
+    private static String thumbnailUrl(String name) {
+        if (name == null || name.isBlank()) return "/dog.png";
+        if (name.startsWith("http://") || name.startsWith("https://") || name.startsWith("/")) return name;
+        return "/media/" + name;
     }
 
     @Transactional

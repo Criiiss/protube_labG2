@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.time.Instant;
@@ -70,5 +71,14 @@ class PlaylistControllerTest {
         when(playlists.get(4L, 7L)).thenThrow(new AuthFailure(404, "Esta playlist no existe o es privada."));
         mvc.perform(get("/api/playlists/4").session(session)).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Esta playlist no existe o es privada."));
+    }
+
+    @Test void acceptsMissingVideoFilterAndPassesMissingVideoToServiceValidation() throws Exception {
+        mvc.perform(get("/api/playlists/mine").session(session)).andExpect(status().isOk());
+        verify(playlists).mine(7L, null);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setSession(session);
+        new PlaylistController(playlists, auth, indexer).add(3L, null, request);
+        verify(playlists).addVideo(7L, 3L, null);
     }
 }
