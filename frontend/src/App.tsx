@@ -30,6 +30,7 @@ import { StudioPage } from './studio/StudioPage';
 import { WatchPage } from './studio/WatchPage';
 import { useStudioNotifications } from './studio/useStudioNotifications';
 import { SettingsPage } from './settings/SettingsPage';
+import { ThemeToggle } from './theme/ThemeToggle';
 
 /** Every catalogue video (imported or published from Studio) plays in VideoPlayer; /watch?id= is Studio's preview. */
 const watchHash = (video: Video) => `/watch?video=${encodeURIComponent(video.id)}`;
@@ -431,6 +432,7 @@ function App() {
 
   return (
     <div className={`app-shell ${expanded ? 'menu-expanded' : ''}`}>
+      <ThemeToggle />
       <a
         className="skip-link"
         href="#main-content"
