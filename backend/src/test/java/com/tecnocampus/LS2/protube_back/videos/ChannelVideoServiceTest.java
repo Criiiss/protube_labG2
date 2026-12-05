@@ -3,6 +3,9 @@ package com.tecnocampus.LS2.protube_back.videos;
 import com.tecnocampus.LS2.protube_back.videos.adapter.in.web.ChannelVideoResponseDTO;
 import com.tecnocampus.LS2.protube_back.videos.application.service.ChannelVideoService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
@@ -72,6 +75,34 @@ class ChannelVideoServiceTest {
         assertEquals("http://thumb.test/t", video.thumbnail());
         assertEquals("data:image/png;base64,x", video.avatarUrl());
         assertEquals("1:01", video.duration());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "http://media.test/clip", "https://media.test/clip", "/api/studio/play/7/source", "clip.mp4"})
+    void mapsMediaPathsWithoutDuplicatingPrefixes(String path) throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        ResultSet rs = videoResultSet(path, path, path, 3601, 123, true);
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(7L))).thenAnswer(invocation -> {
+            RowMapper<?> mapper = invocation.getArgument(1);
+            return List.of(mapper.mapRow(rs, 0));
+        });
+        ChannelVideoResponseDTO video = new ChannelVideoService(jdbc).getPublicVideosByUserId(7L).getFirst();
+        boolean absent = path == null || path.isBlank();
+        String resolved = absent ? null : path.equals("clip.mp4") ? "/media/clip.mp4" : path;
+        assertEquals(resolved, video.videoUrl());
+        assertEquals(absent ? "/dog.png" : resolved, video.thumbnail());
+        assertEquals(resolved, video.avatarUrl());
+        assertEquals("60:01", video.duration());
+        assertEquals(123, video.viewsCount());
+        assertEquals("Title", video.title());
+        assertEquals("owner", video.channel());
+        assertEquals("Owner", video.displayName());
+        assertEquals("Description", video.description());
+        assertEquals("PUBLISHED", video.status());
+        assertEquals("PUBLIC", video.visibility());
+        assertEquals("all", video.categoryId());
+        assertEquals("", video.published());
     }
 
     private ResultSet videoResultSet(String file, String thumbnail, String avatar,
