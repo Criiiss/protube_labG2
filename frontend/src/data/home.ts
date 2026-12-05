@@ -13,6 +13,7 @@ export interface Video {
   published: string;
   duration: string;
   categoryId: string;
+  categoryIds?: string[];
   thumbnail: string;
   videoUrl?: string;
   viewCount?: number;
