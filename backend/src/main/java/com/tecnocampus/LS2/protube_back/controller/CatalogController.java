@@ -34,8 +34,18 @@ public class CatalogController {
             String thumbnail,
             String videoUrl,
             long viewCount,
-            String createdAt
+            String createdAt,
+            List<String> categoryIds
     ) {
+    }
+
+    public record Category(String id, String label) {}
+
+    @GetMapping("/api/catalog/categories")
+    public List<Category> categories() {
+        if (!tableExists("categories")) return List.of();
+        return jdbc.query("SELECT id, name FROM categories ORDER BY name, id",
+                (row, index) -> new Category(row.getString("id"), row.getString("name")));
     }
 
     @GetMapping("/api/catalog")
@@ -57,9 +67,14 @@ public class CatalogController {
             return List.of();
         }
         Map<Long, String> categories = new HashMap<>();
-        if (tableExists("video_categories"))
-            jdbc.query("SELECT vc.video_id, MIN(c.name) FROM video_categories vc JOIN categories c ON c.id = vc.category_id GROUP BY vc.video_id",
-                    row -> { categories.put(row.getLong(1), row.getString(2)); });
+        Map<Long, List<String>> categoryIds = new HashMap<>();
+        if (tableExists("video_categories") && tableExists("categories"))
+            jdbc.query("SELECT vc.video_id, c.id, c.name FROM video_categories vc JOIN categories c ON c.id = vc.category_id ORDER BY c.name, c.id",
+                    row -> {
+                        long videoId = row.getLong(1);
+                        categories.putIfAbsent(videoId, row.getString(3));
+                        categoryIds.computeIfAbsent(videoId, ignored -> new ArrayList<>()).add(row.getString(2));
+                    });
 
         return jdbc.query(
                 """
@@ -108,7 +123,8 @@ public class CatalogController {
                             viewCount,
                             createdAt == null
                                     ? null
-                                    : createdAt.toInstant().toString()
+                                    : createdAt.toInstant().toString(),
+                            categoryIds.getOrDefault(resultSet.getLong("id"), List.of())
                     );
                 },
                 adult, viewer == null ? -1L : viewer

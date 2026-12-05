@@ -12,13 +12,14 @@ import type { VideoAction } from './components/home/VideoCard';
 import { VideoCarousel } from './components/home/VideoCarousel';
 import { VideoPlayer } from './videos/VideoPlayer';
 
-import { categories } from './data/home';
 import type { Video } from './data/home';
 
 import { useSession } from './auth/useSession';
 import { AuthPage } from './auth/AuthPage';
 import { useLibrary } from './home/useLibrary';
 import { useCatalog } from './home/useCatalog';
+import { useCategories } from './home/useCategories';
+import { matchesCategory } from './home/categoryFilter';
 import { ProfilePage } from './profile/ProfilePage';
 import { PublicProfilePage } from './profile/PublicProfilePage';
 import { getEnv } from './utils/Env';
@@ -61,6 +62,15 @@ function App() {
   const route = location.slice(1).split('?')[0] || '/';
   const params = new URLSearchParams(location.split('?')[1]);
   const catalog = useCatalog(route, session.user?.id);
+  const categoryOptions = useCategories(route);
+  useEffect(() => {
+    if (
+      !categoryOptions.loading &&
+      !categoryOptions.error &&
+      !categoryOptions.categories.some((item) => item.id === category)
+    )
+      setCategory('all');
+  }, [categoryOptions.categories, categoryOptions.loading, categoryOptions.error, category]);
   const showStudioNotifications = useStudioNotifications(session.user?.id, setNotice);
 
   const publicProfileUsername = params.get('username');
@@ -100,9 +110,7 @@ function App() {
 
   const selectedVideo = selectedVideoId ? videos.find((video) => video.id === selectedVideoId) : undefined;
 
-  let filtered = videos.filter(
-    (video) => !library.hidden.includes(video.id) && (category === 'all' || video.categoryId === category)
-  );
+  let filtered = videos.filter((video) => !library.hidden.includes(video.id) && matchesCategory(video, category));
 
   const collections: Record<string, string[]> = {
     '/library': library.saved,
@@ -494,7 +502,10 @@ function App() {
             '/studio',
           ].includes(route) && (
             <CategoryBar
-              categories={categories}
+              categories={categoryOptions.categories}
+              loading={categoryOptions.loading}
+              error={categoryOptions.error}
+              onRetry={categoryOptions.reload}
               selected={category}
               onSelect={(value) => {
                 setCategory(value);
