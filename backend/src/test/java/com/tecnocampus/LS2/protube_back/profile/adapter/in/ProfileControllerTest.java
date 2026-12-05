@@ -18,6 +18,14 @@ import org.springframework.http.ResponseEntity;
 import java.time.OffsetDateTime;
 
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import com.tecnocampus.LS2.protube_back.profile.adapter.in.web.UpdateProfileRequestDTO;
+import com.tecnocampus.LS2.protube_back.profile.adapter.in.web.ChangeUsernameRequestDTO;
+import com.tecnocampus.LS2.protube_back.profile.adapter.in.web.UpdatePrivacySettingsRequestDTO;
+import com.tecnocampus.LS2.protube_back.profile.application.command.UpdateProfileCommand;
+import com.tecnocampus.LS2.protube_back.profile.application.command.ChangeUserNameCommand;
+import com.tecnocampus.LS2.protube_back.profile.application.command.UpdatePrivacySettingsCommand;
+import com.tecnocampus.LS2.protube_back.profile.domain.model.PrivacyVisibility;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @ExtendWith(MockitoExtension.class)
@@ -77,5 +85,44 @@ public class ProfileControllerTest {
         when(removeBannerUseCase.removeBanner((long) 1D)).thenReturn(profile);
         ResponseEntity<MyProfileResponseDTO> response = controller.removeBanner((long) 1D);
         assertEquals(HttpStatus.OK, response.getStatusCode());
+    }
+
+    @Test
+    void updatesMetadataAndReturnsTheMappedProfile() {
+        var command = new UpdateProfileCommand("New name", "New biography", "/new-avatar.png", "/new-banner.png");
+        profile.updateProfile(command.displayName(), command.biography(), command.avatarUrl(), command.bannerUrl());
+        when(updateProfileUseCase.updateProfile(1L, command)).thenReturn(profile);
+        var response = controller.updateProfile(1L,
+                new UpdateProfileRequestDTO("New name", "New biography", "/new-avatar.png", "/new-banner.png"));
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("New name", response.getBody().displayName());
+        assertEquals("New biography", response.getBody().biography());
+        assertEquals("/new-avatar.png", response.getBody().avatarUrl());
+        assertEquals("/new-banner.png", response.getBody().bannerUrl());
+        verify(updateProfileUseCase).updateProfile(1L, command);
+    }
+
+    @Test
+    void changesUsernameAndReturnsTheUpdatedName() {
+        var command = new ChangeUserNameCommand("new_owner");
+        profile.changeUserName("new_owner");
+        when(changeUserNameUseCase.changeUserName(1L, command)).thenReturn(profile);
+        var response = controller.changeUserName(1L, new ChangeUsernameRequestDTO("new_owner"));
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("new_owner", response.getBody().username());
+        verify(changeUserNameUseCase).changeUserName(1L, command);
+    }
+
+    @Test
+    void updatesAndReturnsBothPrivacySettings() {
+        var command = new UpdatePrivacySettingsCommand(PrivacyVisibility.PRIVATE, PrivacyVisibility.PUBLIC);
+        profile.updatePrivacySettings(new ProfilePrivacySettings(PrivacyVisibility.PRIVATE, PrivacyVisibility.PUBLIC));
+        when(updatePrivacySettingsUseCase.updatePrivacySettings(1L, command)).thenReturn(profile);
+        var response = controller.updatePrivacySettings(1L,
+                new UpdatePrivacySettingsRequestDTO(PrivacyVisibility.PRIVATE, PrivacyVisibility.PUBLIC));
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(PrivacyVisibility.PRIVATE, response.getBody().subscriptionsVisibility());
+        assertEquals(PrivacyVisibility.PUBLIC, response.getBody().likedVideosVisibility());
+        verify(updatePrivacySettingsUseCase).updatePrivacySettings(1L, command);
     }
 }
