@@ -7,6 +7,7 @@ import { ChannelVideoGrid } from '../videos/ChannelVideoGrid';
 import { useChannelVideos } from '../videos/useChannelVideos';
 import type { VideoTab } from '../videos/channelVideosApi';
 import type { MyProfile } from './types';
+import { AnalyticsPage } from '../analytics/AnalyticsPage';
 
 interface ProfilePageProps {
   userId: number;
@@ -260,20 +261,7 @@ export function ProfilePage({ userId, onUpdated }: ProfilePageProps) {
             )}
           </>
         ) : (
-          <>
-            <div className="profile-content-heading">
-              <p className="profile-eyebrow">Rendimiento del canal</p>
-              <h2>Analíticas</h2>
-            </div>
-
-            <div className="profile-empty-content">
-              <span className="profile-empty-icon" aria-hidden="true">
-                ◌
-              </span>
-              <h3>Las analíticas estarán disponibles próximamente</h3>
-              <p>Aquí podrás consultar el rendimiento de tus vídeos.</p>
-            </div>
-          </>
+          <AnalyticsPage />
         )}
       </section>
 

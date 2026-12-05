@@ -64,14 +64,14 @@ flowchart LR
 - En el catálogo se reproducen con el reproductor general (`#/watch?video={id de videos}`, con comentarios). El enlace
   **Ver vídeo** de Studio abre la vista previa del propietario (`#/watch?id={id de Studio}`), que también funciona
   con vídeos privados o no listados.
-- ⚠️ Con el perfil `dev` (H2) no existe la tabla `videos`: Studio sube y convierte, pero no publica en el catálogo.
+- Con el perfil `dev` también se publica en el catálogo: usa el mismo Postgres que `prod`.
 
 ## Comportamiento del servidor
 
 - Solo el propietario puede administrar el vídeo. Un vídeo privado, programado para más adelante o en borrador solo se puede previsualizar desde la cuenta propietaria una vez listo. El no listado es accesible por enlace. El catálogo incluye únicamente vídeos públicos y publicados.
 - La restricción 18+ comprueba la fecha de nacimiento de la sesión: el catálogo solo los muestra a mayores de edad y a su propietario, y la búsqueda no los indexa. La preferencia de comentarios se guarda en `videos.comments_allowed` y se muestra en la página del vídeo.
 - Los archivos se guardan fuera de la ruta pública `/media`. El servidor verifica tamaño, SHA-256 y duración antes de publicar. Un fallo conserva el registro con estado **Error** para que el propietario pueda descartarlo.
-- Flyway aplica V3 (`studio_videos`) y V6 (enlace con `videos`) en PostgreSQL. En desarrollo, H2 sigue en memoria: los registros y el progreso no sobreviven al reinicio del backend. Con PostgreSQL y almacenamiento persistente se conserva el progreso. El trabajador está pensado para una sola instancia del backend y retoma los trabajos que quedaron procesándose al reiniciar.
+- Flyway aplica V3 (`studio_videos`) y V6 (enlace con `videos`) en PostgreSQL. En desarrollo también se usa PostgreSQL, así que los registros y el progreso se conservan al reiniciar el backend. El trabajador está pensado para una sola instancia del backend y retoma los trabajos que quedaron procesándose al reiniciar.
 - Se generan las tres resoluciones incluso si el original es pequeño; ampliar un vídeo no aumenta el detalle del original.
 
 ## Validación

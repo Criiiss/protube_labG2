@@ -49,11 +49,11 @@ completa con `ENV_PROTUBE_STORE_DIR`.
 
 | Perfil | Base de datos | ¿Quién crea las tablas? | Uso |
 |---|---|---|---|
-| `dev` | H2 en memoria | Hibernate (`ddl-auto=update`) | Desarrollo rápido sin Docker |
+| `dev` | PostgreSQL (el de `docker compose up -d db search`) | **Flyway** (`ddl-auto=validate`) | Arrancar el backend desde el IDE |
 | `prod` | PostgreSQL | **Flyway** (`ddl-auto=validate`) | Run config "Production" y entrega con `docker compose` |
 
-> ⚠️ Los scripts de Flyway están escritos para PostgreSQL, por eso Flyway está desactivado en `dev`.
-> Antes de dar algo por bueno, pruébalo también con el perfil `prod`.
+> Los dos perfiles usan la misma base de datos y las mismas migraciones; ya no se usa H2 en la app
+> (la dependencia queda solo para algunos tests antiguos).
 
 ---
 
@@ -473,18 +473,26 @@ likes a lo mismo. Quitar el like = borrar la fila.
 - Admiten cualquier vídeo de `videos`, también los subidos con Studio una vez publicados (V6).
 - Quien no es el propietario solo ve los vídeos `PUBLISHED` + `PUBLIC` de la lista.
 
-### 📊 `video_views`
+### 📊 Analíticas (V7): `video_views`, `video_events`, `analytics_daily`, `analytics_daily_dims`
 
-Una fila por reproducción. `user_id` es `NULL` si quien mira no ha iniciado sesión. Ejemplo de consulta para
-la gráfica de analytics:
+`video_views` y `video_events` guardan lo que va mandando el navegador. `analytics_daily` y `analytics_daily_dims`
+son los totales por día, y es lo que leen las pantallas de analíticas.
 
-```sql
-SELECT date_trunc('day', viewed_at) AS dia, COUNT(*) AS vistas
-FROM video_views
-WHERE video_id = :videoId
-GROUP BY dia
-ORDER BY dia;
-```
+| Tabla | Qué guarda | Quién escribe |
+|---|---|---|
+| `video_views` | Una fila por reproducción. Se crea al dar a play y se va actualizando con lo que se ha visto (`watch_sec`, `max_position_sec`). También guarda país, dispositivo, idioma, de dónde viene (`source`), la búsqueda y si es un espectador que ya había venido. `counted = TRUE` cuando ya cuenta como vista | `AnalyticsTracker` |
+| `video_events` | `impression`, `click`, `like`, `unlike`, `subscribe`, `unsubscribe`, `share`, con el vídeo desde donde se hicieron | `AnalyticsTracker` |
+| `analytics_daily` | Totales por vídeo y día (UTC): vistas, tiempo visto, impresiones, clics, likes, comentarios, compartidos y suscriptores ganados/perdidos | `AnalyticsAggregator` |
+| `analytics_daily_dims` | Vistas por vídeo y día separadas por `country`, `device`, `language`, `source`, `query`, `viewer` (`new`/`returning`) y `age` | `AnalyticsAggregator` |
+
+- `AnalyticsAggregator` se ejecuta cada 5 min (`pro_tube.analytics.aggregate-ms`): borra y vuelve a calcular los
+  2 últimos días. Al arrancar el backend lo recalcula todo, así que si se vacían las tablas `analytics_daily*` se
+  vuelven a llenar solas.
+- La retención y el tiempo real (últimas 48 h) se leen directamente de `video_views`.
+- Los likes y las suscripciones de momento solo están en el localStorage del navegador; aquí solo se apunta el
+  evento. Por eso `likes` es likes menos likes quitados y puede salir negativo algún día.
+- La edad sale de `auth_accounts.birth_date`, así que solo hay edad de usuarios registrados. El género no se guarda.
+- Los comentarios del dueño en sus propios vídeos no cuentan.
 
 ---
 
@@ -515,6 +523,13 @@ La BD **rechaza** con un error de constraint cualquier dato que no siga estas re
 | Un vídeo una sola vez por playlist | `PlaylistService` (`ON CONFLICT DO NOTHING`) | PK `(playlist_id, video_id)` |
 | `username`, `email` y `file_name` únicos | Registro, subida, importador | `UNIQUE` |
 | Una respuesta debe ser del **mismo vídeo** que su padre | Servicio de comentarios | ⚠️ **Solo el servicio** (no la BD) |
+| Las analíticas solo se recogen si el usuario acepta el banner de cookies, y no se guarda la IP (`viewer_key` es un uuid aleatorio) | `track.ts` (frontend), `AnalyticsTracker` | ⚠️ **Solo el código** |
+| Una reproducción cuenta como vista con 30 s vistos (o la mitad si el vídeo es más corto), solo una vez, y no si ese navegador ya vio ese vídeo en los últimos 30 min. Entonces se suma 1 a `videos.view_count` en la misma consulta | `AnalyticsTracker.progress` | ⚠️ **Solo el servicio** |
+| `watch_sec` no puede ser mayor que el tiempo que ha pasado desde el play (+5 s), para evitar vistas falsas | `AnalyticsTracker.progress` | ⚠️ **Solo el servicio** |
+| No se registra nada del dueño en sus propios vídeos | `AnalyticsTracker` | ⚠️ **Solo el servicio** |
+| Cada usuario solo ve las analíticas de sus vídeos (todas las consultas filtran por `videos.owner_id`) | `AnalyticsService` | ⚠️ **Solo el servicio** |
+| `device` solo puede ser `mobile`/`desktop`/`tablet`, `source` uno de la lista y el `type` del evento también (si no, `other` o error 400) | `AnalyticsTracker` | `chk_video_views_device`, `chk_video_views_source`, `chk_video_events_type` |
+| Las tablas `analytics_daily*` solo las escribe el agregador | `AnalyticsAggregator` | ⚠️ **Solo el servicio** |
 
 ### Cómo dar un like correctamente
 
@@ -552,6 +567,7 @@ flowchart TD
 | Un usuario | Se borran su perfil, sus playlists, sus vídeos, comentarios y likes. Sus visualizaciones quedan como anónimas |
 | Un vídeo | Se borran sus comentarios, likes, vistas, enlaces a tags/categorías y su presencia en playlists. **Los tags, categorías y playlists se mantienen** |
 | Una playlist | Se borran sus filas de `playlist_videos` (los vídeos no) |
+| Un vídeo (analíticas) | Se borran sus `video_events` y sus filas de `analytics_daily*` |
 | Un vídeo publicado desde Studio | Su `studio_videos.video_id` pasa a `NULL` (la subida se conserva) |
 | Un comentario | Se borran sus respuestas y sus likes |
 | Un tag o categoría | Desaparece de todos los vídeos (el vídeo no se borra) |
@@ -577,6 +593,9 @@ Postgres crea índices automáticos para las `PRIMARY KEY` y los `UNIQUE`. El re
 | `ix_video_likes_video` | `video_likes(video_id, created_at)` | Likes de un vídeo y gráficas por fecha |
 | `ix_video_views_video_date` | `video_views(video_id, viewed_at)` | Gráficas de vistas por día |
 | `ix_video_views_user` | `video_views(user_id)` | Historial de un usuario, borrado de usuario |
+| `ix_video_views_viewer` (V7) | `video_views(viewer_key, video_id, viewed_at)` | Detectar vistas repetidas y espectadores recurrentes |
+| `ix_video_events_video_date` (V7) | `video_events(video_id, created_at)` | Agregado diario de eventos, borrado en cascada |
+| `ix_analytics_daily_day` (V7) | `analytics_daily(day)` | Recalcular los últimos días |
 | `ux_users_provider` | `users(auth_provider, provider_id)` | Login con Google (y evita duplicados) |
 | `ix_playlists_owner` (V5) | `playlists(owner_id, created_at DESC)` | "Tus playlists", más nuevas primero |
 | `ix_playlist_videos_video` (V5) | `playlist_videos(video_id)` | Borrar un vídeo (cascada) |
@@ -755,5 +774,4 @@ da error por la entrada. Si Mongo no responde, la API devuelve **503** con un me
 **Configuración:** `ENV_PROTUBE_MONGO_URI` (por defecto `mongodb://localhost:27017/protube`). Levantar Mongo con
 `docker compose up -d search`.
 
-> ⚠️ El importador, las playlists y la búsqueda con datos necesitan el perfil `prod` (Postgres con Flyway). Con
-> `dev` (H2) no existen esas tablas: la app arranca, pero la búsqueda sale vacía y las playlists dan error.
+> El importador, las playlists y la búsqueda funcionan igual en `dev` y en `prod`: los dos usan Postgres con Flyway.

@@ -243,6 +243,9 @@ export function StudioPage() {
           <p className="eyebrow">TU CONTENIDO</p>
           <h1>Studio</h1>
         </div>
+        <a className="text-button" href="#/analytics">
+          Analíticas
+        </a>
         <button className="primary-button" disabled={busy} onClick={() => select()}>
           Nuevo vídeo
         </button>
