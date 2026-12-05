@@ -18,7 +18,8 @@ class AuthControllerTest {
     private final AuthService auth = mock(AuthService.class);
     private final AttemptLimiter limiter = mock(AttemptLimiter.class);
     private final GoogleAuth google = mock(GoogleAuth.class);
-    private final AuthController controller = new AuthController(auth, limiter, google, false);
+    private final TurnstileVerifier captcha = mock(TurnstileVerifier.class);
+    private final AuthController controller = new AuthController(auth, limiter, google, captcha, false);
 
     private MockHttpServletRequest authenticatedRequest() {
         MockHttpServletRequest request = new MockHttpServletRequest();
@@ -33,6 +34,27 @@ class AuthControllerTest {
 
     private AuthService.Registration validRegistration(String captcha) {
         return new AuthService.Registration("Maria","maria_23","maria@example.com","ValidPass1","ValidPass1",LocalDate.of(2000, 1, 1),true,captcha);
+    }
+
+    @Test void verifiesTurnstileBeforeCreatingAnAccount() {
+        var body = validRegistration("valid-token");
+        controller.register(body, new MockHttpServletRequest());
+        var order = inOrder(limiter, captcha, auth);
+        order.verify(limiter).check("register:127.0.0.1", 10);
+        order.verify(captcha).verify("valid-token");
+        order.verify(auth).register(body);
+    }
+
+    @Test void refusesRegistrationWhenTurnstileRejectsTheToken() {
+        doThrow(new AuthFailure(400, "Invalid captcha")).when(captcha).verify("expired");
+        assertThrows(AuthFailure.class, () -> controller.register(validRegistration("expired"), new MockHttpServletRequest()));
+        verifyNoInteractions(auth);
+    }
+
+    @Test void publishesOnlyThePublicCaptchaKeyInTheConfiguration() {
+        when(captcha.siteKey()).thenReturn("public-site-key");
+        assertEquals("public-site-key", controller.config().get("turnstileSiteKey"));
+        assertFalse(controller.config().containsKey("secret"));
     }
 
 
@@ -151,105 +173,14 @@ class AuthControllerTest {
     }
 
     @Test
-    void registerRejectsRequestWithoutSession() {
+    void registerAcceptsVerifiedTokenWithoutSession() {
         MockHttpServletRequest request = new MockHttpServletRequest();
-        AuthService.Registration body = validRegistration("3");
-        AuthFailure failure = assertThrows(AuthFailure.class, () -> controller.register(body, request));
-        assertEquals(400, failure.status);
-        verify(auth, never()).register(any());
-    }
-    @Test
-    void registerRejectsRequestWhenCaptchaAnswerIsMissing() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.getSession(true);
-        AuthService.Registration body = validRegistration("3");
-        AuthFailure failure = assertThrows(AuthFailure.class,() -> controller.register(body, request));
-        assertEquals(400, failure.status);
-        verify(auth, never()).register(any());
-    }
-
-    @Test
-    void registerRejectsExpiredCaptcha() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        var session = request.getSession(true);
-        session.setAttribute("captcha", "3");
-        session.setAttribute("captchaExpires",Instant.now().minusSeconds(1));
-        AuthService.Registration body = validRegistration("3");
-        AuthFailure failure = assertThrows(AuthFailure.class, () -> controller.register(body, request));
-        assertEquals(400, failure.status);
-        verify(auth, never()).register(any());
-    }
-
-    @Test
-    void registerRejectsIncorrectCaptchaAnswer() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        var session = request.getSession(true);
-        session.setAttribute("captcha", "3");
-        session.setAttribute("captchaExpires", Instant.now().plusSeconds(300));
-        AuthService.Registration body = validRegistration("4");
-        AuthFailure failure = assertThrows(AuthFailure.class, () -> controller.register(body, request));
-        assertEquals(400, failure.status);
-        verify(auth, never()).register(any());
-    }
-
-    @Test
-    void registerAcceptsValidCaptchaAndRemovesCaptchaAttributes() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        var session = request.getSession(true);
-        session.setAttribute("captcha", "3");
-        session.setAttribute("captchaExpires", Instant.now().plusSeconds(300));
-        AuthService.Registration body = validRegistration("3");
-        Map<String, String> response =controller.register(body, request);
-        assertEquals("Cuenta creada. Revisa tu correo para verificarla antes de acceder.", response.get("message"));
-        assertEquals(null, session.getAttribute("captcha"));
-        assertEquals(null, session.getAttribute("captchaExpires"));
+        AuthService.Registration body = validRegistration("valid-token");
+        assertDoesNotThrow(() -> controller.register(body, request));
+        verify(captcha).verify("valid-token");
         verify(auth).register(body);
+        assertNull(request.getSession(false));
     }
-
-    @Test
-    void registerAcceptsValidCaptcha() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute("captcha", "3");
-        session.setAttribute("captchaExpires", Instant.now().plusSeconds(300));
-        request.setSession(session);
-        AuthService.Registration body = validRegistration("3");
-        controller.register(body, request);
-        verify(auth).register(body);
-        assertNull(session.getAttribute("captcha"));
-        assertNull(session.getAttribute("captchaExpires"));
-    }
-
-    @Test
-    void registerRejectsWhenCaptchaAnswerIsMissing() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute("captchaExpires", Instant.now().plusSeconds(300));
-        request.setSession(session);
-        AuthFailure failure = assertThrows(AuthFailure.class,() -> controller.register(validRegistration("3"),request));
-        assertEquals(400, failure.status);
-    }
-
-    @Test
-    void registerRejectsWhenCaptchaExpirationIsMissing() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute("captcha", "3");
-        request.setSession(session);
-        AuthFailure failure = assertThrows(AuthFailure.class,() -> controller.register(validRegistration("3"),request));
-        assertEquals(400, failure.status);
-    }
-    @Test
-    void registerRejectsIncorrectCaptcha() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute("captcha", "3");
-        session.setAttribute("captchaExpires", Instant.now().plusSeconds(300));
-        request.setSession(session);
-        AuthFailure failure = assertThrows(AuthFailure.class,() -> controller.register(validRegistration("4"),request));
-        assertEquals(400, failure.status);
-    }
-
     @Test
     void establishCreatesSessionWhenThereIsNoPreviousSession() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();

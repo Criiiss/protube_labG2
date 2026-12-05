@@ -4,6 +4,7 @@ import { api, ApiError } from './api';
 import type { SessionUser } from './api';
 import { hasMinimumAge, validatePassword } from './validation';
 import { getEnv } from '../utils/Env';
+import { Turnstile } from './Turnstile';
 
 const titles: Record<string, string> = {
   login: 'Te estábamos esperando.',
@@ -21,17 +22,20 @@ export function AuthPage({ mode, onLogin }: { mode: string; onLogin: (user: Sess
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [captcha, setCaptcha] = useState('');
-  const [config, setConfig] = useState({ minimumAge: 13, googleEnabled: false });
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const [config, setConfig] = useState({ minimumAge: 13, googleEnabled: false, turnstileSiteKey: '' });
   const token = new URLSearchParams(window.location.hash.split('?')[1]).get('token');
-  const loadCaptcha = () =>
-    api<{ question: string }>('/auth/captcha')
-      .then((data) => setCaptcha(data.question))
-      .catch(() => setCaptcha('No se pudo cargar la comprobación.'));
   useEffect(() => {
+    let active = true;
+    setCaptcha('');
     void api<typeof config>('/auth/config')
-      .then(setConfig)
+      .then((data) => {
+        if (active) setConfig(data);
+      })
       .catch(() => {});
-    if (mode === 'register') void loadCaptcha();
+    return () => {
+      active = false;
+    };
   }, [mode]);
   const field = (name: string, label: string, type = 'text', autoComplete?: string) => (
     <label className="form-field" key={name}>
@@ -69,6 +73,7 @@ export function AuthPage({ mode, onLogin }: { mode: string; onLogin: (user: Sess
         issues.birthDate = `Debes tener al menos ${config.minimumAge} años.`;
       if (values.acceptTerms !== 'yes') issues.acceptTerms = 'Debes aceptar los términos y condiciones.';
     }
+    if (mode === 'register' && !captcha) issues.captcha = 'Completa la comprobación de seguridad.';
     setErrors(issues);
     if (Object.keys(issues).length) return;
     setBusy(true);
@@ -89,6 +94,7 @@ export function AuthPage({ mode, onLogin }: { mode: string; onLogin: (user: Sess
       } else {
         const data = await api<{ message: string }>(`/auth/${mode}`, {
           ...values,
+          ...(mode === 'register' ? { captcha } : {}),
           token,
           acceptTerms: values.acceptTerms === 'yes',
         });
@@ -105,8 +111,8 @@ export function AuthPage({ mode, onLogin }: { mode: string; onLogin: (user: Sess
     } finally {
       setBusy(false);
       if (mode === 'register') {
-        setValues((current) => ({ ...current, captcha: '' }));
-        void loadCaptcha();
+        setCaptcha('');
+        setCaptchaReset((value) => value + 1);
       }
     }
   }
@@ -169,11 +175,19 @@ export function AuthPage({ mode, onLogin }: { mode: string; onLogin: (user: Sess
             </>
           )}
           {mode === 'register' && (
-            <div className="captcha-block">
-              {field('captcha', captcha || 'Cargando comprobación…', 'text', 'off')}
-              <button type="button" className="text-button" onClick={() => void loadCaptcha()}>
-                Cambiar comprobación
-              </button>
+            <div>
+              {config.turnstileSiteKey ? (
+                <Turnstile siteKey={config.turnstileSiteKey} onToken={setCaptcha} resetKey={captchaReset} />
+              ) : (
+                <p className="field-error" role="alert">
+                  No se pudo cargar la comprobación de seguridad. Recarga la página o inténtalo más tarde.
+                </p>
+              )}
+              {errors.captcha && (
+                <small className="field-error" role="alert">
+                  {errors.captcha}
+                </small>
+              )}
             </div>
           )}
           {mode === 'login' && (
@@ -192,7 +206,10 @@ export function AuthPage({ mode, onLogin }: { mode: string; onLogin: (user: Sess
               {message}
             </p>
           )}
-          <button className="primary-button" disabled={busy || (['verify', 'reset'].includes(mode) && !token)}>
+          <button
+            className="primary-button"
+            disabled={busy || (mode === 'register' && !captcha) || (['verify', 'reset'].includes(mode) && !token)}
+          >
             {busy
               ? 'Un momento…'
               : mode === 'login'

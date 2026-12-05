@@ -32,12 +32,9 @@ export async function linkFromEmail(page: Page, to: string, subject: string): Pr
     return link;
 }
 
-/** The registration captcha is a sum ("¿Cuánto es 3 + 4?"): read it and solve it. */
+/** Use Cloudflare's official test keys in the E2E environment; never bypass verification. */
 export async function solveCaptcha(page: Page) {
-    const label = page.locator('.captcha-block .form-field span');
-    await expect(label).toHaveText(/¿Cuánto es \d+ \+ \d+\?/);
-    const [, a, b] = (await label.textContent())!.match(/(\d+) \+ (\d+)/)!;
-    await page.locator('input[name="captcha"]').fill(String(Number(a) + Number(b)));
+    await expect(page.locator('input[name="cf-turnstile-response"]')).not.toHaveValue('', { timeout: 30_000 });
 }
 
 export async function login(page: Page, identifier: string, password = PASSWORD) {

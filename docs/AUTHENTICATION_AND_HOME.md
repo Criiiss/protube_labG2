@@ -37,13 +37,34 @@ La primera entrada exige elegir usuario, aportar fecha de nacimiento y aceptar t
 
 ## API y seguridad
 
-- `/api/auth/config`, `/captcha`, `/register`, `/login`, `/session`, `/logout`, `/forgot`, `/resend`, `/verify`, `/reset`, `/google`, `/google/callback`, `/google/complete`.
+- `/api/auth/config`, `/register`, `/login`, `/session`, `/logout`, `/forgot`, `/resend`, `/verify`, `/reset`, `/google`, `/google/callback`, `/google/complete`.
 - Contraseñas bcrypt, coste 12; máximo 72 bytes para evitar truncamiento. Email y usuario local se normalizan a minúsculas.
-- Validación en cliente y servidor, errores por campo, captcha aritmético de un uso ligado a sesión y con caducidad de 5 minutos. Es una comprobación básica para el proyecto, no un sustituto de un proveedor antibots para producción.
+- Validación en cliente y servidor, errores por campo y Cloudflare Turnstile en el registro. Se elimina el antiguo endpoint de sumas `/api/auth/captcha`; no hay alternativa aritmética que permita eludir Turnstile.
 - Límite de 5 intentos de acceso por identificador en 15 minutos, además de límites por IP. Contadores en memoria por instancia.
 - Cookie HttpOnly / SameSite=Lax; rotación de sesión al acceder. Las mutaciones requieren `X-Protube-Request: 1`; CORS admite exclusivamente el origen configurado con credenciales.
 - Los endpoints privados de perfiles conservan `userId` por compatibilidad y comprueban que corresponde a la sesión, sin confiar en el identificador enviado por el cliente.
 - Los términos incluidos describen el prototipo académico. El responsable debe revisar y completar condiciones y privacidad antes de publicar el servicio.
+
+## Turnstile
+
+El registro muestra un widget reutilizable, oscuro y en español. El botón de crear cuenta permanece desactivado sin token; caducidad, error o reintento lo invalidan. Tras cada intento de registro se solicita una comprobación nueva. El resto de los flujos de autenticación conserva su comportamiento.
+
+El backend verifica el token mediante `POST https://challenges.cloudflare.com/turnstile/v0/siteverify` antes de crear la cuenta. Comprueba `success`, el dominio y la acción `register`. Rechaza tokens vacíos, inválidos, caducados y los que Cloudflare marque como usados. Los fallos de conexión o configuración bloquean el registro con un error recuperable; se conservan los límites de intentos por IP.
+
+| Variable del backend | Uso |
+| --- | --- |
+| `ENV_PROTUBE_TURNSTILE_SITE_KEY` | Clave pública del widget. El frontend la obtiene de `/api/auth/config`; no necesita una variable Vite ni recompilarse al cambiarla. |
+| `ENV_PROTUBE_TURNSTILE_SECRET_KEY` | Clave secreta, exclusiva del backend. No se devuelve al navegador. |
+| `ENV_PROTUBE_TURNSTILE_HOSTNAMES` | Dominios permitidos, separados por comas, sin protocolo ni puerto. Por defecto: `localhost,127.0.0.1`. En producción indica el dominio real. |
+| `ENV_PROTUBE_TURNSTILE_ALLOW_TEST_KEYS` | Permite las claves oficiales de prueba solo cuando se activa explícitamente. Por defecto global/producción: `false`; perfil `dev`: `true`. |
+
+**Desarrollo:** el perfil `dev` usa por defecto la pareja oficial que siempre aprueba las comprobaciones. Es para pruebas, no ofrece protección antibots real y sigue necesitando conexión con Cloudflare. Puedes sustituirla mediante las variables anteriores.
+
+**Producción y Docker Compose:** crea un widget de tipo Managed en Cloudflare, autoriza el dominio de la web e indica sus claves pública y secreta y los hostnames esperados. Mantén `ENV_PROTUBE_TURNSTILE_ALLOW_TEST_KEYS=false`. Las claves quedan vacías por defecto y el registro se bloquea hasta configurarlas; login y recuperación siguen disponibles. En Compose se pasan las variables del entorno o del `.env` local, que no debe subirse a GitHub.
+
+**Pruebas automatizadas:** las unitarias simulan la API de Cloudflare y las de integración de autenticación usan un verificador simulado; no dependen de Internet. Para ejecutar Playwright contra la aplicación real configura las claves oficiales de prueba en ese entorno y activa explícitamente su uso. El helper espera a que el widget genere un token y no introduce respuestas ni desactiva la validación del servidor.
+
+Documentación oficial: [validación en servidor](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/), [claves de prueba](https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
 
 ## Home
 

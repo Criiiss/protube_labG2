@@ -27,9 +27,12 @@ class AuthIntegrationTest {
     @Autowired AuthTokens tokens;
     @Autowired SpringDataUserRepository users;
     @MockBean AuthMail mail;
+    @MockBean TurnstileVerifier captcha;
     private final Map<String, String> links = new HashMap<>();
     private String username;
     @BeforeEach void init() {
+        when(captcha.siteKey()).thenReturn("1x00000000000000000000AA");
+        doAnswer(call -> { if (!"valid-token".equals(call.getArgument(0))) throw new AuthFailure(400, "Invalid captcha", Map.of("captcha", "Invalid token")); return null; }).when(captcha).verify(any());
         username = "u" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         doAnswer(invocation -> { links.put(invocation.getArgument(0), invocation.getArgument(2)); return null; }).when(mail).send(anyString(), anyString(), anyString());
     }
@@ -121,10 +124,9 @@ class AuthIntegrationTest {
     @Test void browserCanRegisterVerifyResetAndEditOnlyOwnProfile() throws Exception {
         var browser = new MockHttpSession();
         mvc.perform(get("/api/auth/config")).andExpect(status().isOk()).andExpect(jsonPath("$.minimumAge").value(13));
-        mvc.perform(get("/api/auth/captcha").session(browser)).andExpect(status().isOk());
         var body = new HashMap<String, Object>();
         body.put("name", "Test User"); body.put("username", username); body.put("email", username + "@example.com");
-        body.put("password", "ValidPass1"); body.put("confirmPassword", "ValidPass1"); body.put("birthDate", "2000-01-01"); body.put("acceptTerms", true); body.put("captcha", browser.getAttribute("captcha"));
+        body.put("password", "ValidPass1"); body.put("confirmPassword", "ValidPass1"); body.put("birthDate", "2000-01-01"); body.put("acceptTerms", true); body.put("captcha", "valid-token");
         postJson("/api/auth/register", body, browser).andExpect(status().isOk());
         postJson("/api/auth/resend", Map.of("email", username + "@example.com"), browser).andExpect(status().isOk());
         postJson("/api/auth/verify", Map.of("token", token()), browser).andExpect(status().isOk());

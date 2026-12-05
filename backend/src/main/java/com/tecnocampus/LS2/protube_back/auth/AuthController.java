@@ -4,7 +4,6 @@ import jakarta.servlet.http.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.beans.factory.annotation.Value;
-import java.security.SecureRandom;
 import java.time.*;
 import java.util.*;
 
@@ -15,30 +14,19 @@ public class AuthController {
     private final AttemptLimiter limiter;
     private final GoogleAuth google;
     private final boolean secure;
-    public AuthController(AuthService auth, AttemptLimiter limiter, GoogleAuth google,
+    private final TurnstileVerifier captcha;
+    public AuthController(AuthService auth, AttemptLimiter limiter, GoogleAuth google, TurnstileVerifier captcha,
         @Value("${server.servlet.session.cookie.secure:false}") boolean secure) {
-        this.auth = auth; this.limiter = limiter; this.google = google; this.secure = secure;
+        this.auth = auth; this.limiter = limiter; this.google = google; this.captcha = captcha; this.secure = secure;
     }
     public record Credentials(String identifier, String password, boolean remember) {}
     public record Email(String email) {}
     public record TokenRequest(String token, String password, String confirmPassword) {}
     public record GoogleRegistration(String username, LocalDate birthDate, boolean acceptTerms) {}
-    @GetMapping("/config") public Map<String, Object> config() { return Map.of("minimumAge", auth.minimumAge(), "googleEnabled", google.enabled()); }
-    @GetMapping("/captcha") public Map<String, String> captcha(HttpServletRequest request) {
-        limiter.check("captcha:" + request.getRemoteAddr(), 60);
-        var random = new SecureRandom(); int a = random.nextInt(9) + 1, b = random.nextInt(9) + 1;
-        var session = request.getSession(); session.setAttribute("captcha", Integer.toString(a + b));
-        session.setAttribute("captchaExpires", Instant.now().plusSeconds(300));
-        return Map.of("question", "¿Cuánto es " + a + " + " + b + "?");
-    }
+    @GetMapping("/config") public Map<String, Object> config() { return Map.of("minimumAge", auth.minimumAge(), "googleEnabled", google.enabled(), "turnstileSiteKey", captcha.siteKey()); }
     @PostMapping("/register") public Map<String, String> register(@RequestBody AuthService.Registration body, HttpServletRequest request) {
         limiter.check("register:" + request.getRemoteAddr(), 10);
-        var session = request.getSession(false);
-        Object answer = session == null ? null : session.getAttribute("captcha");
-        Instant expires = session == null ? null : (Instant) session.getAttribute("captchaExpires");
-        if (session != null) { session.removeAttribute("captcha"); session.removeAttribute("captchaExpires"); }
-        if (answer == null || expires == null || expires.isBefore(Instant.now()) || !answer.equals(body.captcha()))
-            throw new AuthFailure(400, "Resuelve de nuevo la comprobación.", Map.of("captcha", "Respuesta incorrecta o caducada."));
+        captcha.verify(body.captcha());
         auth.register(body); return Map.of("message", "Cuenta creada. Revisa tu correo para verificarla antes de acceder.");
     }
     @PostMapping("/login") public AuthService.User login(@RequestBody Credentials body, HttpServletRequest request, HttpServletResponse response) {
