@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UserJpaEntityTest {
 
@@ -45,5 +46,36 @@ class UserJpaEntityTest {
         user.onCreate();
         assertEquals(CREATED_AT, user.getCreatedAt());
         assertEquals(UPDATED_AT, user.getUpdatedAt());
+    }
+
+    @Test
+    void updatingAUserRefreshesOnlyTheModificationDate() {
+        UserJpaEntity user = createUser(CREATED_AT, UPDATED_AT);
+        OffsetDateTime before = OffsetDateTime.now(java.time.ZoneOffset.UTC);
+        user.onUpdate();
+        OffsetDateTime after = OffsetDateTime.now(java.time.ZoneOffset.UTC);
+        assertEquals(CREATED_AT, user.getCreatedAt());
+        assertTrue(!user.getUpdatedAt().isBefore(before) && !user.getUpdatedAt().isAfter(after));
+        assertEquals(java.time.ZoneOffset.UTC, user.getUpdatedAt().getOffset());
+    }
+
+    @Test
+    void changesUsernameAndPasswordIndependently() {
+        UserJpaEntity user = createUser(CREATED_AT, UPDATED_AT);
+        user.changeUsername("new_owner");
+        assertEquals("new_owner", user.getUsername());
+        assertEquals("password", user.getPasswordHash());
+        user.changePasswordHash("new_hash");
+        assertEquals("new_hash", user.getPasswordHash());
+        assertEquals("new_owner", user.getUsername());
+        assertEquals("maria@example.com", user.getEmail());
+    }
+
+    @Test
+    void initializesTheJpaConstructorDatesOnFirstPersistence() {
+        UserJpaEntity user = new UserJpaEntity();
+        user.onCreate();
+        assertNotNull(user.getCreatedAt());
+        assertEquals(user.getCreatedAt(), user.getUpdatedAt());
     }
 }
