@@ -163,6 +163,7 @@ export function ProfilePage({ userId, onUpdated }: ProfilePageProps) {
       <ProfileHeader profile={profile} isOwner onEdit={() => setEditing(true)} />
 
       <ProfileStats
+        subscriberChannel={profile.username}
         stats={{
           subscriptionsCount: 0,
           videosCount: channelVideos.videos.length,

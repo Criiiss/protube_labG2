@@ -30,6 +30,12 @@ class StudioControllerTest {
         mvc=MockMvcBuilders.standaloneSetup(controller).build();
         when(auth.version(1L)).thenReturn(0);
     }
+    @Test void permanentDeletionRequiresAuthentication() throws Exception {
+        mvc.perform(delete("/api/studio/videos/u/permanent")).andExpect(status().isUnauthorized());
+        verify(studio, never()).delete(any(), any());
+        mvc.perform(delete("/api/studio/videos/u/permanent").session(session())).andExpect(status().isNoContent());
+        verify(studio).delete(1L, "u");
+    }
     @Test void authenticatesManagementEndpointsAndPreservesMetadata() throws Exception {
         var request=new StudioService.Start("clip.mp4",4,"a".repeat(64),metadata());
         when(studio.limits()).thenReturn(new StudioService.Limits(100,30,2,8));

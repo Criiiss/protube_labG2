@@ -72,7 +72,10 @@ function PublicProfileContent({ profile }: { profile: PublicProfile }) {
     <section className="profile-page">
       <ProfileHeader profile={profile} isOwner={false} />
 
-      <ProfileStats stats={{ subscriptionsCount: 0, videosCount: channelVideos.videos.length }} />
+      <ProfileStats
+        subscriberChannel={profile.username}
+        stats={{ subscriptionsCount: 0, videosCount: channelVideos.videos.length }}
+      />
 
       <section className="profile-tabs" aria-label="Secciones del perfil">
         <button type="button" className="profile-tab profile-tab--active" aria-selected="true">

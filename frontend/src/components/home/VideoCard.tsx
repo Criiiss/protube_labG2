@@ -69,7 +69,10 @@ export function VideoCard({
                       ['liked', 'Me gusta'],
                       ['share', 'Compartir'],
                       ['hidden', 'No me interesa'],
-                      ['subscriptions', `Suscribirse a ${video.channel}`],
+                      [
+                        'subscriptions',
+                        `${selectedActions.includes('subscriptions') ? 'Cancelar suscripción a' : 'Suscribirse a'} ${video.channel}`,
+                      ],
                     ] as [VideoAction, string][]
                   ).map(([action, label]) => (
                     <button

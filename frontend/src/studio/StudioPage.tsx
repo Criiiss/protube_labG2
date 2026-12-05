@@ -5,6 +5,7 @@ import {
   sendBinary,
   statusText,
   studioCancel,
+  studioDelete,
   studioEdit,
   studioFinish,
   studioItem,
@@ -261,6 +262,23 @@ export function StudioPage({ editId = null }: { editId?: string | null }) {
       setNotice('Subida cancelada.');
     } catch (error) {
       handleError(error);
+    }
+  }
+
+  async function deleteVideo(item: Item) {
+    if (!window.confirm(`¿Eliminar definitivamente «${item.metadata.title}»? Esta acción no se puede deshacer.`))
+      return;
+    setBusy(true);
+    setMessage('');
+    try {
+      await studioDelete(item.id);
+      setItems((old) => old.filter((video) => video.id !== item.id));
+      if (current?.id === item.id) select();
+      setNotice('Vídeo eliminado definitivamente.');
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -539,6 +557,16 @@ export function StudioPage({ editId = null }: { editId?: string | null }) {
               {busyStatus(item) && <small>Se procesa en segundo plano.</small>}
               {item.status === 'ERROR' && <small>{item.failure}</small>}
               {item.status === 'READY' && <a href={`#/watch?id=${item.id}`}>Ver vídeo</a>}
+              <button
+                type="button"
+                className="text-button"
+                aria-label={`Eliminar vídeo ${item.metadata.title}`}
+                disabled={busy || item.status === 'PROCESSING'}
+                onClick={() => void deleteVideo(item)}
+              >
+                Eliminar vídeo
+              </button>
+              {item.status === 'PROCESSING' && <small>Podrás eliminarlo cuando termine el procesamiento.</small>}
             </article>
           ))}
         </aside>
