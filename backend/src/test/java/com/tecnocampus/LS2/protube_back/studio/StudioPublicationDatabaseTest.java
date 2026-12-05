@@ -1,0 +1,66 @@
+package com.tecnocampus.LS2.protube_back.studio;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import java.time.Instant;
+import java.util.List;
+import static com.tecnocampus.LS2.protube_back.studio.StudioTestData.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Executes the publisher's UPDATE queries against a real H2 database, independently of Docker. */
+class StudioPublicationDatabaseTest {
+    JdbcTemplate jdbc;
+    StudioPublisher publisher;
+    StudioVideo video;
+    final Instant now = Instant.parse("2030-01-01T00:00:00Z");
+
+    @BeforeEach void setup() throws Exception {
+        jdbc = new JdbcTemplate(new DriverManagerDataSource("jdbc:h2:mem:studioPublication;MODE=PostgreSQL;DB_CLOSE_DELAY=-1", "sa", ""));
+        jdbc.execute("DROP ALL OBJECTS");
+        jdbc.execute("""
+                CREATE TABLE videos (id BIGINT PRIMARY KEY, title VARCHAR(100), description VARCHAR(5000),
+                    thumbnail_name VARCHAR(255), duration_sec DOUBLE PRECISION, visibility VARCHAR(20), status VARCHAR(20),
+                    publish_at TIMESTAMP WITH TIME ZONE, age_restricted BOOLEAN, comments_allowed BOOLEAN,
+                    language VARCHAR(10), updated_at TIMESTAMP WITH TIME ZONE)
+                """);
+        jdbc.execute("CREATE TABLE video_tags (video_id BIGINT, tag_id BIGINT)");
+        jdbc.execute("CREATE TABLE video_categories (video_id BIGINT, category_id BIGINT)");
+        jdbc.update("INSERT INTO videos (id, status, visibility) VALUES (42, 'PUBLISHED', 'PUBLIC')");
+        publisher = new StudioPublisher(jdbc);
+        video = video(metadata()); video.videoId = 42L; video.status = StudioVideo.Status.READY;
+    }
+
+    long feedCount() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM videos WHERE status = 'PUBLISHED' AND visibility = 'PUBLIC'", Long.class);
+    }
+
+    @Test void scheduledVideoStaysOutOfTheFeedUntilItsExactPublicationTime() {
+        var scheduled = metadata("visibility", "PUBLIC", "publishAt", now.plusSeconds(60), "category", "all", "tags", List.of()).validated();
+        publisher.sync(video, scheduled, now);
+        assertEquals("SCHEDULED", jdbc.queryForObject("SELECT status FROM videos WHERE id = 42", String.class));
+        assertEquals(0, feedCount());
+        assertEquals(0, publisher.publishDue(now.plusSeconds(59)));
+        assertEquals(1, publisher.publishDue(now.plusSeconds(60)));
+        assertEquals("PUBLISHED", jdbc.queryForObject("SELECT status FROM videos WHERE id = 42", String.class));
+        assertEquals("PUBLIC", jdbc.queryForObject("SELECT visibility FROM videos WHERE id = 42", String.class));
+        assertEquals(1, feedCount());
+        assertEquals(0, publisher.publishDue(now.plusSeconds(61)));
+    }
+
+    @Test void draftRemainsPrivateAndEditableUntilItsOwnerPublishesIt() {
+        var draft = metadata("draft", true, "visibility", "PUBLIC", "description", "Saved work", "category", "all", "tags", List.of()).validated();
+        publisher.sync(video, draft, now);
+        assertEquals("DRAFT", jdbc.queryForObject("SELECT status FROM videos WHERE id = 42", String.class));
+        assertEquals("PRIVATE", jdbc.queryForObject("SELECT visibility FROM videos WHERE id = 42", String.class));
+        assertEquals("Saved work", jdbc.queryForObject("SELECT description FROM videos WHERE id = 42", String.class));
+        assertEquals(0, publisher.publishDue(now.plusSeconds(86400)));
+        assertEquals(0, feedCount());
+        publisher.sync(video, metadata("title", "Finished title", "visibility", "PUBLIC", "category", "all", "tags", List.of()).validated(), now);
+        assertEquals("Finished title", jdbc.queryForObject("SELECT title FROM videos WHERE id = 42", String.class));
+        assertEquals(1, feedCount());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM videos", Integer.class));
+        assertEquals(42L, video.videoId);
+    }
+}

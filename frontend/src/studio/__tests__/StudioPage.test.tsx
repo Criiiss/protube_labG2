@@ -160,12 +160,12 @@ it('uploads all metadata, a custom thumbnail and bytes before requesting process
 it('programs a public upload and allows clearing the schedule by changing visibility', async () => {
   await open();
   await choose(video());
-  change('Visibilidad', 'PUBLIC');
+  change('Visibilidad', 'SCHEDULED');
   change(/Programar publicación/, '2030-01-02T12:00');
   expect(screen.getByRole('button', { name: 'Subir y programar' })).toBeInTheDocument();
   change('Visibilidad', 'UNLISTED');
   expect(screen.queryByLabelText(/Programar publicación/)).not.toBeInTheDocument();
-  change('Visibilidad', 'PUBLIC');
+  change('Visibilidad', 'SCHEDULED');
   change(/Programar publicación/, '2030-01-02T12:00');
   await save();
   expect(api.studioEdit).toHaveBeenCalledWith(
@@ -208,7 +208,8 @@ it('stores drafts without publishing, then applies their visibility explicitly',
   await save();
   expect(api.studioEdit).toHaveBeenLastCalledWith('upload-1', expect.objectContaining({ draft: true }));
   expect(screen.getByRole('status')).toHaveTextContent('Borrador guardado');
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Aplicar visibilidad al borrador' })));
+  change('Visibilidad', 'PUBLIC');
+  await save();
   expect(api.studioEdit).toHaveBeenLastCalledWith('upload-1', expect.objectContaining({ draft: false }));
   expect(screen.getByRole('status')).toHaveTextContent('Cambios guardados');
 });
@@ -216,12 +217,13 @@ it('can schedule an existing draft and save a new upload as draft', async () => 
   await open([
     item({
       status: 'READY',
-      metadata: { ...metadata, draft: true, visibility: 'PUBLIC', publishAt: '2030-01-02T12:00:00Z' },
+      metadata: { ...metadata, draft: true },
     }),
   ]);
   await select();
-  expect(screen.getByLabelText(/Programar publicación/)).not.toHaveValue('');
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Programar borrador' })));
+  change('Visibilidad', 'SCHEDULED');
+  change(/Programar publicación/, '2030-01-02T12:00');
+  await save();
   expect(api.studioEdit).toHaveBeenLastCalledWith(
     'upload-1',
     expect.objectContaining({ draft: false, publishAt: expect.any(String) })
@@ -234,12 +236,78 @@ it('can schedule an existing draft and save a new upload as draft', async () => 
     expect.objectContaining({ draft: true, publishAt: null })
   );
 });
-it('rejects inconsistent private scheduling loaded from an old record', async () => {
+it('normalizes legacy scheduled entries to public visibility when saved', async () => {
   await open([item({ status: 'READY', metadata: { ...metadata, publishAt: '2030-01-02T12:00:00Z' } })]);
   await select();
   await save();
-  expect(screen.getByRole('alert')).toHaveTextContent('Selecciona Público');
+  expect(screen.getByLabelText('Visibilidad')).toHaveValue('SCHEDULED');
+  expect(api.studioEdit).toHaveBeenCalledWith(
+    'upload-1',
+    expect.objectContaining({ visibility: 'PUBLIC', draft: false })
+  );
+});
+
+it('requires a future publication date before allocating or updating a scheduled upload', async () => {
+  await open();
+  await choose(video());
+  change('Visibilidad', 'SCHEDULED');
+  await save();
+  expect(screen.getByRole('alert')).toHaveTextContent('fecha y hora futuras');
+  change(/Programar publicación/, '2000-01-01T10:00');
+  await save();
+  expect(screen.getByRole('alert')).toHaveTextContent('fecha y hora futuras');
+  expect(api.studioStart).not.toHaveBeenCalled();
   expect(api.studioEdit).not.toHaveBeenCalled();
+});
+
+it('uploads an explicit draft privately, restores its parameters and can later publish it', async () => {
+  await open();
+  await choose(video());
+  change('Título', 'My draft');
+  change('Descripción', 'Work in progress');
+  change(/Etiquetas/, 'draft, editing');
+  change('Visibilidad', 'DRAFT');
+  expect(screen.getByText(/El borrador es privado/)).toBeInTheDocument();
+  await save();
+  expect(api.studioStart).toHaveBeenCalledWith(
+    'clip.mp4',
+    4,
+    'hash',
+    expect.objectContaining({ draft: true, visibility: 'PRIVATE', publishAt: null })
+  );
+  expect(api.studioEdit).toHaveBeenLastCalledWith(
+    'upload-1',
+    expect.objectContaining({ draft: true, visibility: 'PRIVATE' })
+  );
+  expect(screen.getByRole('status')).toHaveTextContent('Borrador guardado');
+  fireEvent.click(screen.getByRole('button', { name: 'Nuevo vídeo' }));
+  await select('My draft');
+  expect(screen.getByLabelText('Visibilidad')).toHaveValue('DRAFT');
+  expect(screen.getByLabelText('Descripción')).toHaveValue('Work in progress');
+  expect(screen.getByLabelText(/Etiquetas/)).toHaveValue('draft, editing');
+  change('Visibilidad', 'PUBLIC');
+  await save();
+  expect(api.studioEdit).toHaveBeenLastCalledWith(
+    'upload-1',
+    expect.objectContaining({ draft: false, visibility: 'PUBLIC', publishAt: null })
+  );
+  expect(api.studioStart).toHaveBeenCalledTimes(1);
+});
+
+it('can turn a scheduled upload into a private draft without retaining its publication date', async () => {
+  await open([
+    item({ status: 'READY', metadata: { ...metadata, visibility: 'PUBLIC', publishAt: '2030-01-02T12:00:00Z' } }),
+  ]);
+  await select();
+  expect(screen.getByLabelText('Visibilidad')).toHaveValue('SCHEDULED');
+  expect(screen.getByText(/Publicación:/)).toBeInTheDocument();
+  change('Visibilidad', 'DRAFT');
+  expect(screen.queryByLabelText(/Programar publicación/)).not.toBeInTheDocument();
+  await save();
+  expect(api.studioEdit).toHaveBeenLastCalledWith(
+    'upload-1',
+    expect.objectContaining({ draft: true, visibility: 'PRIVATE', publishAt: null })
+  );
 });
 it('validates thumbnail size, clears selection and chooses generated or custom images', async () => {
   await open([item({ status: 'READY', thumbnails: ['auto-1', 'auto-2', 'auto-3', 'custom'] })]);

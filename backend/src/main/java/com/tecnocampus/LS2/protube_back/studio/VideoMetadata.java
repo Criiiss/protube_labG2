@@ -28,7 +28,7 @@ public record VideoMetadata(String title, String description, List<String> tags,
             throw invalid("Selecciona una miniatura válida.");
         return new VideoMetadata(title.strip(), Objects.toString(description, "").strip(),
                 tags == null ? List.of() : tags.stream().map(String::strip).filter(tag -> !tag.isEmpty()).distinct().toList(),
-                category, language, ageRestricted, commentsAllowed, visibility, publishAt, draft, chosen);
+                category, language, ageRestricted, commentsAllowed, draft ? Visibility.PRIVATE : visibility, publishAt, draft, chosen);
     }
 
     boolean published(Instant now) {

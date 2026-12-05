@@ -38,6 +38,16 @@ const localDate = (value: string | null) => {
 const displayError = (error: unknown) =>
   error instanceof Error ? error.message : 'No se pudo completar la operación.';
 const busyStatus = (item: Item) => item.status === 'QUEUED' || item.status === 'PROCESSING';
+type Publication = Visibility | 'SCHEDULED' | 'DRAFT';
+const publicationText: Record<Publication, string> = {
+  PUBLIC: 'Público',
+  PRIVATE: 'Privado',
+  UNLISTED: 'No listado',
+  SCHEDULED: 'Programado',
+  DRAFT: 'Borrador',
+};
+const publicationOf = (data: Metadata): Publication =>
+  data.draft ? 'DRAFT' : data.publishAt && new Date(data.publishAt) > new Date() ? 'SCHEDULED' : data.visibility;
 
 export function StudioPage() {
   const [items, setItems] = useState<Item[]>([]);
@@ -45,6 +55,7 @@ export function StudioPage() {
   const [metadata, setMetadata] = useState<Metadata>(defaults);
   const [tagText, setTagText] = useState('');
   const [schedule, setSchedule] = useState('');
+  const [publication, setPublication] = useState<Publication>('PRIVATE');
   const [file, setFile] = useState<File>();
   const [image, setImage] = useState<File>();
   const [selected, setSelected] = useState<Item>();
@@ -108,6 +119,7 @@ export function StudioPage() {
     setMetadata(item?.metadata || defaults);
     setTagText(item?.metadata.tags.join(', ') || '');
     setSchedule(localDate(item?.metadata.publishAt));
+    setPublication(item ? publicationOf(item.metadata) : 'PRIVATE');
     setFile(undefined);
     setImage(undefined);
     setMessage('');
@@ -141,14 +153,19 @@ export function StudioPage() {
   function formData(draft: boolean): Metadata {
     const title = metadata.title.trim();
     if (!title) throw new Error('Introduce un título.');
-    if (schedule && !draft && metadata.visibility !== 'PUBLIC')
-      throw new Error('Selecciona Público para programar la publicación.');
-    const publishAt = schedule && !draft ? new Date(schedule).toISOString() : null;
+    let publishAt: string | null = null;
+    if (publication === 'SCHEDULED' && !draft) {
+      const date = new Date(schedule);
+      if (!schedule || !Number.isFinite(date.getTime()) || date.getTime() <= Date.now())
+        throw new Error('Selecciona una fecha y hora futuras para programar la publicación.');
+      publishAt = date.toISOString();
+    }
     const tags = tagText
       .split(',')
       .map((tag) => tag.trim())
       .filter(Boolean);
-    return { ...metadata, title, tags, draft, publishAt };
+    const visibility = draft ? 'PRIVATE' : publication === 'SCHEDULED' ? 'PUBLIC' : metadata.visibility;
+    return { ...metadata, title, tags, draft, publishAt, visibility };
   }
 
   async function save(draft: boolean) {
@@ -182,6 +199,8 @@ export function StudioPage() {
       item = await studioEdit(item.id, data);
       update(item);
       setMetadata(item.metadata);
+      setPublication(publicationOf(item.metadata));
+      setSchedule(localDate(item.metadata.publishAt));
       setImage(undefined);
       if (item.status === 'UPLOADING' && (file || item.receivedBytes === item.totalBytes)) {
         if (file) await transfer(file, item, limits.chunkBytes, controller.signal, update);
@@ -189,7 +208,11 @@ export function StudioPage() {
         item = await studioFinish(item.id);
         update(item);
         setFile(undefined);
-        setNotice('Subida completa. Te avisaremos cuando termine el procesamiento.');
+        setNotice(
+          draft
+            ? 'Borrador guardado. Te avisaremos cuando termine el procesamiento.'
+            : 'Subida completa. Te avisaremos cuando termine el procesamiento.'
+        );
       } else setNotice(draft ? 'Borrador guardado.' : 'Cambios guardados.');
     } catch (error) {
       if (!controller.signal.aborted) handleError(error);
@@ -262,7 +285,7 @@ export function StudioPage() {
           className="auth-card studio-form"
           onSubmit={(event) => {
             event.preventDefault();
-            void save(metadata.draft);
+            void save(publication === 'DRAFT');
           }}
         >
           <h2>{current ? 'Editar vídeo' : 'Subir vídeo'}</h2>
@@ -413,48 +436,62 @@ export function StudioPage() {
             <label className="form-field">
               Visibilidad
               <select
-                value={metadata.visibility}
+                value={publication}
                 onChange={(e) => {
-                  change('visibility', e.target.value as Visibility);
-                  if (e.target.value !== 'PUBLIC') setSchedule('');
+                  const next = e.target.value as Publication;
+                  setPublication(next);
+                  change('visibility', next === 'SCHEDULED' ? 'PUBLIC' : next === 'DRAFT' ? 'PRIVATE' : next);
+                  change('draft', next === 'DRAFT');
+                  if (next !== 'SCHEDULED') setSchedule('');
                 }}
               >
                 <option value="PRIVATE">Privado</option>
                 <option value="PUBLIC">Público</option>
                 <option value="UNLISTED">No listado</option>
+                <option value="SCHEDULED">Programado</option>
+                <option value="DRAFT">Borrador</option>
               </select>
             </label>
-            {metadata.visibility === 'PUBLIC' && (
+            {publication === 'SCHEDULED' && (
               <label className="form-field">
                 Programar publicación (hora local)
-                <input type="datetime-local" value={schedule} onChange={(e) => setSchedule(e.target.value)} />
+                <input type="datetime-local" required value={schedule} onChange={(e) => setSchedule(e.target.value)} />
               </label>
+            )}
+            {publication === 'SCHEDULED' && (
+              <p className="form-hint">
+                Permanecerá oculto hasta la fecha elegida. Después será público y aparecerá en el feed cuando esté
+                procesado.
+              </p>
+            )}
+            {publication === 'DRAFT' && (
+              <p className="form-hint">
+                El borrador es privado. Puedes seleccionarlo en Mis vídeos para retomar la edición y publicarlo cuando
+                quieras.
+              </p>
             )}
           </fieldset>
           <div className="studio-actions">
             <button className="primary-button" disabled={busy || !limits}>
               {busy
                 ? 'Un momento…'
-                : file && mayUpload
-                  ? current
-                    ? 'Reanudar subida'
-                    : schedule
-                      ? 'Subir y programar'
-                      : 'Subir vídeo'
-                  : 'Guardar cambios'}
+                : publication === 'DRAFT'
+                  ? 'Guardar borrador'
+                  : file && mayUpload
+                    ? current
+                      ? 'Reanudar subida'
+                      : publication === 'SCHEDULED'
+                        ? 'Subir y programar'
+                        : 'Subir vídeo'
+                    : publication === 'SCHEDULED'
+                      ? 'Guardar programación'
+                      : 'Guardar cambios'}
             </button>
-            <button
-              type="button"
-              className="text-button"
-              disabled={busy || !limits}
-              onClick={() => void save(!metadata.draft)}
-            >
-              {metadata.draft
-                ? schedule
-                  ? 'Programar borrador'
-                  : 'Aplicar visibilidad al borrador'
-                : 'Guardar borrador'}
-            </button>
+            {publication !== 'DRAFT' && (
+              <button type="button" className="text-button" disabled={busy || !limits} onClick={() => void save(true)}>
+                Guardar borrador
+              </button>
+            )}
             {(mayUpload || current?.status === 'QUEUED' || current?.status === 'ERROR') &&
               (busy || current || file) && (
                 <button type="button" className="text-button" onClick={() => void cancel()}>
@@ -473,9 +510,12 @@ export function StudioPage() {
               </button>
               <span>
                 {statusText[item.status]}
-                {item.metadata.draft && ' · Borrador'}
-                {item.metadata.publishAt && new Date(item.metadata.publishAt) > new Date() && ' · Programado'}
+                {' · '}
+                {publicationText[publicationOf(item.metadata)]}
               </span>
+              {publicationOf(item.metadata) === 'SCHEDULED' && (
+                <small>Publicación: {new Date(item.metadata.publishAt!).toLocaleString()}</small>
+              )}
               {busyStatus(item) && <small>Se procesa en segundo plano.</small>}
               {item.status === 'ERROR' && <small>{item.failure}</small>}
               {item.status === 'READY' && <a href={`#/watch?id=${item.id}`}>Ver vídeo</a>}

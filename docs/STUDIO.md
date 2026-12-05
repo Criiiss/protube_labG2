@@ -68,6 +68,16 @@ flowchart LR
 
 ## Comportamiento del servidor
 
+### Programados y borradores
+
+En el selector **Visibilidad** se puede elegir Público, Privado, No listado, **Programado** o **Borrador**:
+
+- **Programado:** muestra un campo de fecha y hora local obligatorio. La fecha debe ser futura; el navegador la convierte a UTC al enviarla y el servidor también la valida. El vídeo permanece fuera del feed y solo el propietario puede previsualizarlo hasta su publicación. Una vez procesado, el trabajador lo cambia a público cuando llega la fecha (comprobación cada 30 segundos). Si el procesamiento termina después de la fecha elegida, se publica al quedar listo.
+- **Borrador:** guarda el vídeo y sus parámetros con visibilidad privada y sin fecha de publicación. Para retomarlo, entra en Studio y selecciona su título en **Mis vídeos**. Puedes seguir editándolo y guardarlo como borrador, cambiarlo a Público o elegir Programado; no hace falta volver a subir el archivo si ya se recibió completo.
+- El botón secundario **Guardar borrador** también convierte una subida o programación en borrador privado y elimina su fecha. La lista muestra tanto el estado de procesamiento como el de publicación y, para los programados, su fecha local.
+
+La programación y los borradores reutilizan los campos existentes (`draft`, `publishAt`, `visibility`); no requieren una migración nueva. El servidor permite conservar la fecha histórica al editar los metadatos de un vídeo que ya se publicó, pero rechaza introducir una programación nueva en el pasado.
+
 - Solo el propietario puede administrar el vídeo. Un vídeo privado, programado para más adelante o en borrador solo se puede previsualizar desde la cuenta propietaria una vez listo. El no listado es accesible por enlace. El catálogo incluye únicamente vídeos públicos y publicados.
 - La restricción 18+ comprueba la fecha de nacimiento de la sesión: el catálogo solo los muestra a mayores de edad y a su propietario, y la búsqueda no los indexa. La preferencia de comentarios se guarda en `videos.comments_allowed` y se muestra en la página del vídeo.
 - Los archivos se guardan fuera de la ruta pública `/media`. El servidor verifica tamaño, SHA-256 y duración antes de publicar. Un fallo conserva el registro con estado **Error** para que el propietario pueda descartarlo.

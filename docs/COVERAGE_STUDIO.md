@@ -1,5 +1,26 @@
 # Cobertura de Studio — fix/coverage-studio
 
+## Actualización: feature/studio-estados
+
+Tras implementar las opciones explícitas Programado y Borrador, la medición actual es:
+
+| Ámbito | Líneas | Ramas | Funciones / métodos | Sentencias / instrucciones |
+| --- | ---: | ---: | ---: | ---: |
+| Frontend Studio | 100% | 99,23% | 100% | 100% |
+| Backend Studio | 99,43% | 99,29% | 100% | 99,80% |
+
+Se mantienen los controles del 90% por archivo/clase y por apartado, sin cambiar los umbrales ni excluir código funcional. `StudioPage.tsx` alcanza el 100% en las cuatro métricas.
+
+- Frontend Studio: **50 casos correctos**. Se adaptan las pruebas existentes al nuevo selector y se añaden tres casos: fecha obligatoria y futura, subir/reabrir/publicar un borrador privado, y convertir un programado en borrador sin conservar la fecha.
+- Backend: **38 casos ejecutados correctamente**, más la clase de conversiones reales omitida por no estar configuradas las variables de FFmpeg/FFprobe. Se añaden cuatro casos: validar programaciones nuevas en el pasado sin invalidar fechas históricas, mantener los borradores privados y editables, comprobar con H2 la entrada en el feed en el instante programado y comprobar la publicación posterior de un borrador sin duplicar la fila.
+- Regresión general del frontend: **255 casos en 39 suites y una instantánea**, todos correctos. Compilación y lint de los archivos TypeScript modificados: correctos.
+- `StudioPublicationDatabaseTest` ejecuta las consultas de actualización y publicación programada con H2. No valida el INSERT con `RETURNING`, las migraciones ni todo el recorrido HTTP sobre PostgreSQL.
+- Se conserva y adapta `StudioIntegrationTest` a la validación de fechas futuras, pero no se ha ejecutado: este entorno no tiene Docker disponible. Los comandos de ejecución indicados abajo siguen vigentes.
+
+El resto del documento describe la validación original de `fix/coverage-studio`; sus recuentos y la ejecución de codecs corresponden a aquella validación.
+
+## Validación original
+
 Validación del 5 de diciembre de 2026. Se comprobó la rama antes de modificar archivos. Solo se añadieron tests de Studio, sus comandos/configuración y este informe; no se cambió código de producción ni la configuración de cobertura general.
 
 ## Resultados

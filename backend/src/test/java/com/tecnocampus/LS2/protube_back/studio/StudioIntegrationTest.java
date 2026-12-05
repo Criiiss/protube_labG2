@@ -180,7 +180,7 @@ class StudioIntegrationTest {
         assertEquals(id, studio.playback(null, id).id());
         assertEquals("UNLISTED", publishedRow(id).get("visibility"));
         assertFalse(listed(id, null));
-        studio.edit(owner, id, meta(VideoMetadata.Visibility.PUBLIC, Instant.now().minusSeconds(1), false, true, null));
+        studio.edit(owner, id, meta(VideoMetadata.Visibility.PUBLIC, null, false, true, null));
         assertThrows(AuthFailure.class, () -> studio.playback(stranger, id));
         Long adult = createUser(30);
         assertEquals(id, studio.playback(adult, id).id());

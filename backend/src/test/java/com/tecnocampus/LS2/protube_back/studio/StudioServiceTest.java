@@ -145,6 +145,34 @@ class StudioServiceTest {
         v.status=StudioVideo.Status.PROCESSING;
         assertThrows(AuthFailure.class, () -> studio.playback(1L,v.id));
     }
+    @Test void rejectsPastSchedulesButPreservesThePublicationDateWhenEditingAnAlreadyPublishedVideo() throws Exception {
+        Instant past = Instant.parse("2000-01-01T00:00:00Z");
+        var expired = metadata("visibility", "PUBLIC", "publishAt", past);
+        assertEquals(400, assertThrows(AuthFailure.class,
+                () -> studio.start(1L, start("clip.mp4", 4, "a".repeat(64), expired))).status);
+        var v = record(metadata()); v.status = StudioVideo.Status.READY;
+        assertEquals(400, assertThrows(AuthFailure.class, () -> studio.edit(1L, v.id, expired)).status);
+        v.metadata = JSON.writeValueAsString(expired);
+        var preserved = studio.edit(1L, v.id, metadata("title", "Updated title", "visibility", "PUBLIC", "publishAt", past));
+        assertEquals(past, preserved.metadata().publishAt());
+        assertEquals("Updated title", preserved.metadata().title());
+        assertThrows(AuthFailure.class, () -> studio.edit(1L, v.id,
+                metadata("visibility", "PUBLIC", "publishAt", past.plusSeconds(1))));
+        assertNull(studio.edit(1L, v.id, metadata("visibility", "PUBLIC")).metadata().publishAt());
+    }
+
+    @Test void draftsRemainPrivateAcrossUploadAndLaterEditing() throws Exception {
+        var initial = studio.start(1L, start("clip.mp4", 4, "a".repeat(64), metadata("visibility", "PUBLIC", "draft", true)));
+        assertEquals(VideoMetadata.Visibility.PRIVATE, initial.metadata().visibility());
+        assertTrue(initial.metadata().draft());
+        var edited = studio.edit(1L, initial.id(), metadata("description", "Saved work", "visibility", "UNLISTED", "draft", true));
+        assertEquals(VideoMetadata.Visibility.PRIVATE, edited.metadata().visibility());
+        assertEquals("Saved work", studio.get(1L, initial.id()).metadata().description());
+        var released = studio.edit(1L, initial.id(), metadata("visibility", "PUBLIC", "draft", false));
+        assertFalse(released.metadata().draft());
+        assertEquals(VideoMetadata.Visibility.PUBLIC, released.metadata().visibility());
+    }
+
     @Test void corruptMetadataAndSerializationErrorsNeverBecomeValidUploads() throws Exception {
         var v=record(metadata()); v.metadata="invalid JSON";
         assertThrows(IllegalStateException.class, () -> studio.get(1L,v.id));
