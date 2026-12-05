@@ -4,6 +4,9 @@ import com.tecnocampus.LS2.protube_back.comments.adapter.in.web.CommentResponseD
 import com.tecnocampus.LS2.protube_back.comments.application.service.CommentService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
@@ -178,5 +181,22 @@ class CommentServiceIntegrationTest {
         CommentResponseDTO repeatedUnlike = service.unlikeComment(10L, comment.id(), 2L);
         assertEquals(0L, repeatedUnlike.likeCount());
         assertFalse(repeatedUnlike.likedByCurrentUser());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "http://avatar.test/a.png", "https://avatar.test/a.png", "data:image/png;base64,abc", "avatar.png"})
+    void mapsMissingExternalAndStoredAvatars(String avatar) {
+        jdbc.update("UPDATE user_profiles SET avatar_url = ? WHERE user_id = 1", avatar);
+        CommentResponseDTO created = service.createComment(10L, 1L, "x".repeat(2000), null);
+        String expected = avatar == null || avatar.isBlank() ? null
+                : avatar.equals("avatar.png") ? "/media/avatar.png" : avatar;
+        assertEquals(expected, created.avatarUrl());
+        assertEquals(2000, created.content().length());
+        CommentResponseDTO listed = service.getComments(10L, null).getFirst();
+        assertEquals(created.id(), listed.id());
+        assertFalse(listed.likedByCurrentUser());
+        assertNull(listed.parentId());
+        assertNotNull(listed.createdAt());
     }
 }
