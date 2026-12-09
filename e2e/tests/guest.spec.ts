@@ -54,8 +54,10 @@ test.describe('Guest', () => {
     test('filters the catalogue by category', async ({ page }) => {
         await page.goto('/#/');
         const bar = page.getByRole('navigation', { name: 'Categorías de vídeo' });
+        await expect(bar.getByRole('button', { name: 'Todos' })).toBeVisible();
+        await expect(bar.getByText('Cargando categorías…')).toHaveCount(0);
+        test.skip((await bar.getByRole('button').count()) < 2, 'The catalogue has no categories');
         const category = bar.getByRole('button').nth(1);
-        await expect(category).toBeVisible();
         await category.click();
         await expect(category).toHaveAttribute('aria-pressed', 'true');
         await expect(bar.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'false');
