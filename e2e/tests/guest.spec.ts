@@ -50,8 +50,8 @@ test.describe('Guest', () => {
 
     test('filters the catalogue by category', async ({ page }) => {
         await page.goto('/#/');
-        await page.getByRole('button', { name: 'Musica' }).click();
-        await expect(page.getByRole('button', { name: 'Musica' })).toHaveAttribute('aria-pressed', 'true');
+        await page.getByRole('button', { name: 'Music' }).click();
+        await expect(page.getByRole('button', { name: 'Music' })).toHaveAttribute('aria-pressed', 'true');
     });
 
     test('wrong credentials show an error and keep the user logged out', async ({ page }) => {
