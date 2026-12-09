@@ -1,8 +1,9 @@
 import type { Video } from '../../data/home';
 import { Icon } from './Icon';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getEnv } from '../../utils/Env';
 import { formatVideoDate } from '../../utils/formatDate';
+import { impression } from '../../analytics/track';
 
 export type VideoAction = 'saved' | 'later' | 'liked' | 'hidden' | 'share' | 'subscriptions' | 'playlist';
 export function VideoCard({
@@ -17,6 +18,7 @@ export function VideoCard({
   selectedActions?: string[];
 }) {
   const [menu, setMenu] = useState(false);
+  useEffect(() => impression(video.id), [video.id]);
   return (
     <article className="video-card">
       <button className="video-cover" onClick={() => onSelect(video)} aria-label={`Ver ${video.title}`}>

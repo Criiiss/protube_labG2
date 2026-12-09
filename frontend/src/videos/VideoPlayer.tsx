@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Video } from '../data/home';
 import { getEnv } from '../utils/Env';
 import './VideoPlayer.css';
 import type { SessionUser } from '../auth/api';
 import { CommentsSection } from '../comments/CommentsSection';
 import { formatVideoDate } from '../utils/formatDate';
+import { playbackTracker } from '../analytics/track';
 
 interface VideoPlayerProps {
   video: Video;
@@ -41,6 +42,15 @@ const getInitials = (displayName: string | null | undefined, username: string): 
 
 export function VideoPlayer({ video, user }: VideoPlayerProps) {
   const [videoError, setVideoError] = useState(false);
+  const playback = useMemo(() => playbackTracker(video.id), [video.id]);
+
+  useEffect(() => {
+    window.addEventListener('pagehide', playback.flush);
+    return () => {
+      window.removeEventListener('pagehide', playback.flush);
+      playback.flush();
+    };
+  }, [playback]);
 
   const videoUrl = resolveMediaUrl(video.videoUrl);
   const thumbnailUrl = resolveMediaUrl(video.thumbnail);
@@ -58,6 +68,11 @@ export function VideoPlayer({ video, user }: VideoPlayerProps) {
             controls
             preload="metadata"
             onError={() => setVideoError(true)}
+            onPlay={playback.play}
+            onTimeUpdate={(event) => playback.time(event.currentTarget.currentTime)}
+            onSeeking={playback.seek}
+            onPause={playback.flush}
+            onEnded={playback.flush}
           >
             Tu navegador no permite reproducir este vídeo.
           </video>

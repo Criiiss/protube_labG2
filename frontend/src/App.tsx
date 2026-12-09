@@ -34,6 +34,9 @@ import { SettingsPage } from './settings/SettingsPage';
 import { useSubscriptions } from './subscriptions/useSubscriptions';
 import { changeSubscription } from './subscriptions/api';
 import { ThemeToggle } from './theme/ThemeToggle';
+import { AnalyticsPage } from './analytics/AnalyticsPage';
+import { CookieConsent } from './analytics/CookieConsent';
+import { noteSource, setConsent, track } from './analytics/track';
 
 /** Every catalogue video (imported or published from Studio) plays in VideoPlayer; /watch?id= is Studio's preview. */
 const watchHash = (video: Video) => `/watch?video=${encodeURIComponent(video.id)}`;
@@ -156,7 +159,10 @@ function App() {
     );
   }
 
-  const selectVideo = (video: Video) => {
+  const selectVideo = (video: Video, source?: string) => {
+    noteSource(route, params.get('q'), source);
+    track('click', video.id);
+
     if (session.user) {
       visit(video.id);
     }
@@ -166,6 +172,7 @@ function App() {
 
   async function action(type: VideoAction, video: Video) {
     if (type === 'share') {
+      track('share', video.id);
       const link = `${window.location.origin}${window.location.pathname}#${watchHash(video)}`;
 
       try {
@@ -188,7 +195,9 @@ function App() {
       return;
     }
 
+    if (type === 'liked') track(library.liked.includes(video.id) ? 'unlike' : 'like', video.id);
     if (type === 'subscriptions') {
+      track(library.subscriptions.includes(video.channel) ? 'unsubscribe' : 'subscribe', video.id);
       try {
         await changeSubscription(video.channel, !subscriptions.includes(video.channel));
         setNotice('Suscripción actualizada.');
@@ -227,6 +236,7 @@ function App() {
   const privatePage = [
     '/profile',
     '/settings',
+    '/analytics',
     '/library',
     '/later',
     '/liked',
@@ -288,6 +298,8 @@ function App() {
         }}
       />
     );
+  } else if (route === '/analytics' && session.user) {
+    content = <AnalyticsPage key={params.get('video') ?? 'channel'} initialVideo={params.get('video')} />;
   } else if (route === '/profile' && (session.user || env.PROFILE_DEMO)) {
     content = (
       <ProfilePage
@@ -318,6 +330,16 @@ function App() {
           <p>
             Las listas de la home se guardan en este navegador. Esta versión no garantiza la conservación de los datos y
             no debe utilizarse para almacenar información sensible.
+          </p>
+
+          <p>
+            Con tu permiso recogemos estadísticas anónimas de uso: qué vídeos se ven, cuánto tiempo, desde qué página,
+            país aproximado (por el idioma del navegador), idioma y tipo de dispositivo. No guardamos tu dirección IP;
+            solo un identificador aleatorio guardado en este navegador. Los creadores ven estos datos agregados en sus
+            analíticas.{' '}
+            <button type="button" className="text-button" onClick={() => setConsent(null)}>
+              Cambiar mis preferencias de analíticas
+            </button>
           </p>
 
           <p>
@@ -425,7 +447,7 @@ function App() {
 
                 <VideoCarousel
                   videos={filtered.slice(3, 11)}
-                  onSelect={selectVideo}
+                  onSelect={(video) => selectVideo(video, 'recommended')}
                   onAction={(type, video) => void action(type, video)}
                 />
               </section>
@@ -493,6 +515,7 @@ function App() {
           ![
             '/profile',
             '/settings',
+            '/analytics',
             '/terms',
             '/profile-public',
             '/watch',
@@ -528,6 +551,8 @@ function App() {
           }}
         />
       )}
+
+      <CookieConsent />
 
       {notice && (
         <div className="notice" role="status">

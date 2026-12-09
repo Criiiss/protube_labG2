@@ -8,7 +8,7 @@ Se conserva React/TypeScript/Vite y el backend Spring Boot existente. No se camb
 2. En otra terminal: `cd frontend` y `npm run dev`.
 3. Abre `http://localhost:5173`. Las pantallas usan rutas hash (`/#/login`, `/#/register`, `/#/forgot`, `/#/profile`), compatibles con el servidor existente.
 
-El perfil `dev` utiliza H2 en memoria: los usuarios se pierden al reiniciar. En PostgreSQL, Flyway aplica V2 automáticamente; no se modifica V1. Las sesiones son de servidor y se pierden al reiniciar la aplicación. La opción Recordarme conserva la cookie hasta 30 días mientras esa sesión exista; sin ella la sesión caduca a los 30 minutos o al cerrar el navegador.
+Los perfiles `dev` y `prod` usan PostgreSQL: Flyway aplica V2 automáticamente y no se modifica V1. Las sesiones son de servidor y se pierden al reiniciar la aplicación. La opción Recordarme conserva la cookie hasta 30 días mientras esa sesión exista; sin ella la sesión caduca a los 30 minutos o al cerrar el navegador.
 
 ## Correo
 
