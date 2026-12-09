@@ -19,13 +19,16 @@ test.describe('Guest', () => {
         const video = page.locator('video.video-player');
         const unavailable = page.locator('.video-player-unavailable');
 
+        let state = '';
         await expect
             .poll(async () => {
                 if (await unavailable.isVisible()) return 'no file';
                 try {
-                    return (await videoState(video)).readyState >= 1 ? 'loaded' : '';
+                    const media = await videoState(video);
+                    if (media.error !== null) return (state = 'no file');
+                    return (state = media.readyState >= 1 ? 'loaded' : '');
                 } catch {
-                    return ''; // the player was being replaced
+                    return '';
                 }
             }, { timeout: 20_000 })
             .not.toBe('');
