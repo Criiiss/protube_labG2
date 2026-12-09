@@ -13,7 +13,9 @@ test.describe('Studio (US-06, US-07)', () => {
         const fileInput = page.locator('.studio-drop input[type="file"]');
         await expect(fileInput).toBeEnabled(); // enabled once the upload limits have loaded
         await fileInput.setInputFiles(path.join(import.meta.dirname, '../fixtures/sample.mp4'));
-        await page.getByLabel('Título').fill(title);
+        const titleField = page.getByLabel('Título');
+        await expect(titleField).toHaveValue('sample');
+        await titleField.fill(title);
         await page.getByLabel('Descripción').fill('Subido por el test E2E de Playwright');
         await page.getByLabel('Visibilidad').selectOption('PUBLIC');
         await page.getByRole('button', { name: 'Subir vídeo' }).click();
