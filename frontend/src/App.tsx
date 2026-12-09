@@ -197,9 +197,11 @@ function App() {
 
     if (type === 'liked') track(library.liked.includes(video.id) ? 'unlike' : 'like', video.id);
     if (type === 'subscriptions') {
-      track(library.subscriptions.includes(video.channel) ? 'unsubscribe' : 'subscribe', video.id);
+      // Saved in the backend; the analytics event is only recorded once it has been saved
+      const subscribed = subscriptions.includes(video.channel);
       try {
-        await changeSubscription(video.channel, !subscriptions.includes(video.channel));
+        await changeSubscription(video.channel, !subscribed);
+        track(subscribed ? 'unsubscribe' : 'subscribe', video.id);
         setNotice('Suscripción actualizada.');
       } catch (error) {
         setNotice(error instanceof Error ? error.message : 'No se pudo actualizar la suscripción.');

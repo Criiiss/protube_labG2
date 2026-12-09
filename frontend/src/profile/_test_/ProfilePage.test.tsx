@@ -8,6 +8,7 @@ import { video } from '../../../test-support/videoFixtures';
 
 jest.mock('../profileApi');
 jest.mock('../../videos/useChannelVideos');
+jest.mock('../../analytics/AnalyticsPage', () => ({ AnalyticsPage: () => <p>Panel de analíticas</p> }));
 const requests = jest.mocked(api);
 const channel = jest.mocked(useChannelVideos);
 
@@ -72,7 +73,7 @@ it('loads the owner profile and switches between all video tabs and analytics', 
     expect(screen.getByText(description)).toBeInTheDocument();
   }
   fireEvent.click(screen.getByRole('button', { name: 'Analíticas' }));
-  expect(screen.getByText('Las analíticas estarán disponibles próximamente')).toBeInTheDocument();
+  expect(screen.getByText('Panel de analíticas')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Vídeos publicados' }));
   expect(screen.getByRole('tab', { name: 'Publicados' })).toBeInTheDocument();
 });

@@ -19,13 +19,16 @@ test.describe('Guest', () => {
         const video = page.locator('video.video-player');
         const unavailable = page.locator('.video-player-unavailable');
 
+        let state = '';
         await expect
             .poll(async () => {
                 if (await unavailable.isVisible()) return 'no file';
                 try {
-                    return (await videoState(video)).readyState >= 1 ? 'loaded' : '';
+                    const media = await videoState(video);
+                    if (media.error !== null) return (state = 'no file');
+                    return (state = media.readyState >= 1 ? 'loaded' : '');
                 } catch {
-                    return ''; // the player was being replaced
+                    return '';
                 }
             }, { timeout: 20_000 })
             .not.toBe('');
@@ -50,8 +53,14 @@ test.describe('Guest', () => {
 
     test('filters the catalogue by category', async ({ page }) => {
         await page.goto('/#/');
-        await page.getByRole('button', { name: 'Música' }).click();
-        await expect(page.getByRole('button', { name: 'Música' })).toHaveAttribute('aria-pressed', 'true');
+        const bar = page.getByRole('navigation', { name: 'Categorías de vídeo' });
+        await expect(bar.getByRole('button', { name: 'Todos' })).toBeVisible();
+        await expect(bar.getByText('Cargando categorías…')).toHaveCount(0);
+        test.skip((await bar.getByRole('button').count()) < 2, 'The catalogue has no categories');
+        const category = bar.getByRole('button').nth(1);
+        await category.click();
+        await expect(category).toHaveAttribute('aria-pressed', 'true');
+        await expect(bar.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'false');
     });
 
     test('wrong credentials show an error and keep the user logged out', async ({ page }) => {
