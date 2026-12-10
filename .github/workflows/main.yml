@@ -4,9 +4,13 @@ on:
   pull_request:
     branches:
       - main
+      - develop
+      - preproduccion
   push:
     branches:
       - main
+      - develop
+      - preproduccion
 
 jobs:
   build-and-test:
@@ -43,8 +47,19 @@ jobs:
         working-directory: backend
         run: mvn -N io.takari:maven:wrapper
 
+      - name: Set up video tools for Studio tests
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+
       - name: Build and test backend with coverage
         working-directory: backend
+        env:
+          PROTUBE_STUDIO_FFMPEG: ffmpeg
+          PROTUBE_STUDIO_FFPROBE: ffprobe
+          ENV_PROTUBE_STORE_DIR: ${{ runner.temp }}/protube-test-media
         run: |
           ./mvnw clean verify -Pcoverage
 
@@ -67,3 +82,75 @@ jobs:
           name: backend-coverage-report
           path: backend/target/site/jacoco/
           if-no-files-found: error
+
+  e2e:
+    name: E2E tests (Playwright)
+    runs-on: ubuntu-latest
+    needs: build-and-test
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python for the videoGrabber
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Downloads a few videos of resources/video_list.txt with the team's videoGrabber, so the app imports real
+      - name: Download a few videos with the videoGrabber
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install -U yt-dlp
+          sed -i 's|^YT_DLP_BIN=.*|YT_DLP_BIN="yt-dlp"|' tooling/videoGrabber/vars.py
+          head -n 8 resources/video_list.txt > "$RUNNER_TEMP/video_list.txt"
+          cd tooling/videoGrabber
+          python main.py --store="$RUNNER_TEMP/videos" --id=2 --recreate --videos="$RUNNER_TEMP/video_list.txt"
+          if ls "$RUNNER_TEMP"/videos/*.json > /dev/null 2>&1; then
+            ls "$RUNNER_TEMP/videos"
+            echo "ENV_PROTUBE_STORE_DIR=$RUNNER_TEMP/videos" >> "$GITHUB_ENV"
+          else
+            echo "::warning::The videoGrabber could not download any video; E2E runs with the sample catalogue"
+            exit 1
+          fi
+
+      - name: Start the whole app (Postgres, MongoDB, Mailpit, app)
+        run: docker compose up -d --build
+
+      - name: Wait until the app answers
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/ > /dev/null && curl -sf http://localhost:8025/ > /dev/null && exit 0
+            sleep 5
+          done
+          docker compose logs app
+          exit 1
+
+      - name: Set up Node.js for E2E
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Playwright and Google Chrome
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chrome
+
+      - name: Run E2E tests
+        working-directory: e2e
+        run: npx playwright test
+
+      - name: Show the app logs if something failed
+        if: failure()
+        run: docker compose logs app
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report/
+          if-no-files-found: ignore
