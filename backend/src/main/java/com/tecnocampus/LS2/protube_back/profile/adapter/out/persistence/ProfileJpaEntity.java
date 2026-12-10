@@ -25,13 +25,13 @@ public class ProfileJpaEntity {
     @Column(name = "display_name", nullable = false,length = 50)
     private String displayName;
 
-    @Column(name = "avatar_url")
+    @Column(name = "avatar_url", columnDefinition = "TEXT")
     private String avatarUrl;
 
     @Column(name = "description",length = 250)
     private String biography;
 
-    @Column(name = "banner_url")
+    @Column(name = "banner_url", columnDefinition = "TEXT")
     private String bannerUrl;
 
     @Column(name = "updated_at", nullable = false)
