@@ -1,8 +1,8 @@
-## Delivery of {GroupName}
+## Delivery of LabG2
 
-* Cristina Carrasco - @Criiiss 
-* Luca Solera - @LucaSolera
-* Ferran López - @ferranlopmun
+* Cristina Carrasco - @Criiiss - ccarrascop@edu.tecnocampus.cat
+* Luca Solera - @LucaSolera - lsolera@edu.tecnocampus.cat
+* Ferran López - @ferranlopmun - flopezm@edu.tecnocampus.cat
 
 Repository: https://github.com/Criiiss/protube_labG2 · delivered branch: main (tag v1.0.0)
 
@@ -75,21 +75,21 @@ cd e2e && npm ci && npx playwright install chrome ffmpeg && npx playwright test 
 
 | Feature                                           | Done | implemented | tested | Comments |
 |---------------------------------------------------|:----:|-------------|--------|----------|
-| Authentication with OAuth or other similar system | ✅ | yes | Unit + Integration | Google OAuth, enabled with the `ENV_PROTUBE_GOOGLE_*` variables. New Google users complete their profile before the account is created |
-| Rating videos                                     | ⚠️ | partial | Unit | "Me gusta" on videos, saved per user in the browser and counted in analytics |
-| Mobile/Responsiveness                             | ✅ | yes | Manual | Adapted header, sidebar, catalogue grid, player, profile and analytics for mobile and tablet |
-| Favorite videos                                   | ✅ | partial | Unit | "Me gusta", "Ver más tarde" and history lists |
-| Subscriptions to other users                      | ✅ | yes | Unit + Integration | Saved in PostgreSQL, real subscriber counter, subscribe button on the player and the channel, subscriptions list in the sidebar |
-| Dark mode                                         | ✅ | yes | Unit | Light / dark theme toggle, remembered in the browser |
-| Internationalization (i18n)                       | ❌ | no | — | The interface is in Spanish |
-| Accessibility (a11y)                              | ⚠️ | partial | Unit + E2E | ARIA roles and labels, keyboard navigation in search, forms and player. Tests use accessible queries (roles and labels) |
-| Studio: video processing, drafts and scheduling   | ✅ | yes | Unit + Integration + E2E | FFmpeg conversion to 3 qualities, thumbnails, drafts, private and scheduled videos, processing notifications, delete videos |
-| Playlists                                         | ✅ | yes | Unit + Integration | Create and delete playlists, add and remove videos, playlist thumbnail |
-| Email verification and password recovery          | ✅ | yes | Integration + E2E | Tokens sent by email, captcha on register, rate limiting of attempts |
-| Advanced search                                   | ✅ | yes | Unit + Integration + E2E | Suggestions while typing, typo tolerance, search history and filters by type, date, duration and order |
-| Public channel profile and account settings       | ✅ | yes | Unit + Integration | Read-only profile of any channel. Settings: privacy of subscriptions and liked videos, change password, logout, delete account |
-| Video categories                                  | ✅ | yes | Unit + Integration + E2E | Category bar on the home page, built from the categories of the catalogue |
-| Cookie consent for analytics                      | ✅ | yes | Unit | Analytics events are only recorded after consent; anonymous id, no IP stored. Preferences can be changed in the terms page |
+| Authentication with OAuth or other similar system | ✅ | yes         | Unit + Integration | Google OAuth, enabled with the `ENV_PROTUBE_GOOGLE_*` variables. New Google users complete their profile before the account is created |
+| Rating videos                                     | ⚠️ | partial     | Unit | "Me gusta" on videos, saved per user in the browser and counted in analytics |
+| Mobile/Responsiveness                             | ✅ | yes         | Manual | Adapted header, sidebar, catalogue grid, player, profile and analytics for mobile and tablet |
+| Favorite videos                                   | ✅ | yes         | Unit | "Me gusta", "Ver más tarde" and history lists |
+| Subscriptions to other users                      | ✅ | yes         | Unit + Integration | Saved in PostgreSQL, real subscriber counter, subscribe button on the player and the channel, subscriptions list in the sidebar |
+| Dark mode                                         | ✅ | yes         | Unit | Light / dark theme toggle, remembered in the browser |
+| Internationalization (i18n)                       | ❌ | no          | — | The interface is in Spanish |
+| Accessibility (a11y)                              | ⚠️ | partial     | Unit + E2E | ARIA roles and labels, keyboard navigation in search, forms and player. Tests use accessible queries (roles and labels) |
+| Studio: video processing, drafts and scheduling   | ✅ | yes         | Unit + Integration + E2E | FFmpeg conversion to 3 qualities, thumbnails, drafts, private and scheduled videos, processing notifications, delete videos |
+| Playlists                                         | ✅ | yes         | Unit + Integration | Create and delete playlists, add and remove videos, playlist thumbnail |
+| Email verification and password recovery          | ✅ | yes         | Integration + E2E | Tokens sent by email, captcha on register, rate limiting of attempts |
+| Advanced search                                   | ✅ | yes         | Unit + Integration + E2E | Suggestions while typing, typo tolerance, search history and filters by type, date, duration and order |
+| Public channel profile and account settings       | ✅ | yes         | Unit + Integration | Read-only profile of any channel. Settings: privacy of subscriptions and liked videos, change password, logout, delete account |
+| Video categories                                  | ✅ | yes         | Unit + Integration + E2E | Category bar on the home page, built from the categories of the catalogue |
+| Cookie consent for analytics                      | ✅ | yes         | Unit | Analytics events are only recorded after consent; anonymous id, no IP stored. Preferences can be changed in the terms page |
 
 
 **Engineering:**
